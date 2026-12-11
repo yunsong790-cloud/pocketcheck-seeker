@@ -27,3 +27,6 @@ local.properties
 # local build artifacts
 pocketcheck.apk
 local.properties
+
+# Release assets (uploaded to GitHub Release, not git)
+docs/*.mp4

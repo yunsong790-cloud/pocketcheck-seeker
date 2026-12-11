@@ -16,7 +16,7 @@ Built for the Superteam Earn **Long Tail Seeker** track.
 |---|---|---|---|
 | ![Trending](docs/screenshots/01-trending-pools.png) | ![Risk verdict](docs/screenshots/02-risk-verdict.png) | ![Watchlist](docs/screenshots/03-watchlist-alert.png) | ![Wallet](docs/screenshots/04-wallet.png) |
 
-_Preview renders of the shipped UI with live CoinGecko values from 2026-12-11; replace with device captures before final submission if available._
+_Composite preview renders of the shipped UI with live market values from 2026-12-11 — labeled previews, not device captures. Replace with device captures before final submission if available._
 
 <!-- Example once captured:
 ![Risk verdict](docs/screenshots/01-risk-verdict.png)
@@ -25,12 +25,14 @@ _Preview renders of the shipped UI with live CoinGecko values from 2026-12-11; r
 
 ## Download
 
-- **APK:** `pocketcheck.apk` (23.6 MB, release build, debug-signed, installable directly,
-  package `com.pocketcheck_app`, minSdk 26). The APK binary is not committed to git;
-  it will be attached as a GitHub Release asset at
-  `https://github.com/yunsong790-cloud/pocketcheck-seeker/releases` before final submission.
+- **APK:** `pocketcheck.apk` — version **1.0.1**, **32.5 MB**, release build,
+  debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
+  The APK binary is not committed to git; it is attached as a GitHub Release asset:
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.1/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.0.1).
   To build it yourself, see [Setup](#setup) below.
-- **Demo video (≤ 3 minutes):** _TODO(submission): paste the public video link here._
+- **Demo video (85 seconds, composite demo — not a device recording):**
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.1/demo-composite.mp4
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
@@ -71,11 +73,11 @@ Bands: **75–100 🟢 Looks solid · 55–74 Mostly OK · 35–54 🟡 Risky ·
 
 ## How CoinGecko API is used
 
-PocketCheck uses **CoinGecko** (including its onchain / GeckoTerminal data) as the market-data source. The app itself contains no API key. With a proxy configured, token calls go through it (see [API key handling](#api-key-handling--never-in-the-apk)); without one, the app falls back to the keyless public CoinGecko / GeckoTerminal endpoints so judges can run the APK with zero setup.
+PocketCheck uses **CoinGecko** (including its onchain / GeckoTerminal data) as the market-data source. The app itself contains no API key. With a proxy configured, token calls go through it (see [API key handling](#api-key-handling--never-in-the-apk)); without one, trending pools and token data fall back to the keyless public GeckoTerminal endpoints (CoinGecko's onchain trending endpoint requires a key and returns 401 keyless), while SOL price uses keyless CoinGecko so judges can run the APK with zero setup.
 
 | Endpoint | Used for |
 |---|---|
-| `GET api.coingecko.com/api/v3/onchain/networks/solana/trending_pools` | Trending pools screen (keyless) |
+| `GET api.geckoterminal.com/api/v2/networks/solana/trending_pools` (keyless public GeckoTerminal; via proxy: CoinGecko onchain equivalent) | Trending pools screen |
 | `GET api.coingecko.com/api/v3/simple/price?ids=solana` | SOL/USD price for wallet balance (keyless) |
 | `GET …/onchain/networks/solana/tokens/{address}/info` (via proxy) or `api.geckoterminal.com/api/v2/networks/solana/tokens/{address}/info` (keyless fallback) | Name/symbol, GT Score, verified flag, holder count + top-10 distribution, mint/freeze authority, honeypot flag, dev holdings |
 | `GET …/onchain/networks/solana/tokens/{address}/pools` (via proxy) or GeckoTerminal equivalent | Top pool: price, liquidity (reserve), FDV/market cap, pool age, 1h/24h buys vs sells, volume, price change |

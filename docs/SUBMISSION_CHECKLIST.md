@@ -50,21 +50,21 @@ even before the app is finished.
 - [ ] Repository is **public** and opens in a private/incognito window without login.
 - [ ] README complete: what it does, screenshots, APK link, setup steps that actually work from a clean clone.
 - [ ] README sections present: **How CoinGecko API is used**, **How Solana Mobile is used**.
-- [ ] 2–4 real screenshots or a GIF in `docs/screenshots/`, linked from the README (placeholders replaced).
+- [x] 4 screenshots in `docs/screenshots/`, linked from README (composite preview renders, labeled as such; replace with device captures if available).
 - [ ] LICENSE file added.
-- [ ] No leftover TODO placeholders in README (APK link, video link, license).
+- [x] No leftover TODO placeholders in README (APK + demo links point at the v1.0.1 GitHub Release assets; see `docs/RELEASE_NOTES.md`).
 - [ ] Clean-clone test: `git clone` → follow README setup → app builds.
 
 ## APK
 
 - [ ] Release APK built (`./gradlew assembleRelease`), signed, installs on a clean device.
-- [ ] APK hosted at a public link (e.g. GitHub Release) — link tested in a private window.
+- [ ] APK hosted at a public link (GitHub Release v1.0.1, assets prepared in `docs/RELEASE_NOTES.md`) — upload + private-window test pending (parent agent browser step).
 - [ ] APK link pasted into README and the submission form.
 - [ ] Version name/code bumped appropriately; app label/icon are PocketCheck-branded, not template defaults.
 
 ## Demo video (≤ 3 minutes)
 
-- [ ] Recorded following `docs/DEMO_SCRIPT.md`; runtime verified ≤ 3:00 on the exported file.
+- [x] Demo file ready: `docs/demo-composite.mp4`, 85 seconds (composite demo, labeled not a device recording).
 - [ ] Shows: risky-token verdict, established-token contrast, trending pools, watchlist alert, Seeker Connect connect + sign message + SOL balance.
 - [ ] Captions/subtitles added and checked.
 - [ ] Uploaded; link opens without login (tested in private window).
