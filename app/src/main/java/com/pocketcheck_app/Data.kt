@@ -236,15 +236,15 @@ fun scoreToken(r: TokenReport): RiskResult {
     }
     if (r.isHoneypot.equals("yes", true)) add(-30, false, "Flagged as possible honeypot")
     r.devHoldingPct?.let {
-        if (it > 10) add(-10, false, "Developer holds ${fmtPct(it)} of supply")
-        else if (it > 0) add(-3, false, "Developer holds ${fmtPct(it)} of supply")
+        if (it > 10) add(-10, false, "Developer holds ${fmtShare(it)} of supply")
+        else if (it > 0) add(-3, false, "Developer holds ${fmtShare(it)} of supply")
     }
     r.top10Pct?.let {
         when {
-            it > 60 -> add(-14, false, "Top 10 holders own ${fmtPct(it)} — very concentrated")
-            it > 40 -> add(-7, false, "Top 10 holders own ${fmtPct(it)}")
-            it > 20 -> add(2, true, "Top 10 holders own ${fmtPct(it)}")
-            else -> add(6, true, "Top 10 holders own only ${fmtPct(it)} — well distributed")
+            it > 60 -> add(-14, false, "Top 10 holders own ${fmtShare(it)} — very concentrated")
+            it > 40 -> add(-7, false, "Top 10 holders own ${fmtShare(it)}")
+            it > 20 -> add(2, true, "Top 10 holders own ${fmtShare(it)}")
+            else -> add(6, true, "Top 10 holders own only ${fmtShare(it)} — well distributed")
         }
     }
     r.holdersCount?.let {
@@ -325,6 +325,8 @@ fun fmtUsd(v: Double?): String {
 }
 
 fun fmtPct(v: Double): String = (if (v > 0) "+" else "") + "%.1f".format(v) + "%"
+// Share of supply: never signed (fmtPct is for price moves).
+fun fmtShare(v: Double): String = "%.1f".format(v) + "%"
 fun fmtCount(v: Long): String = when {
     v >= 1_000_000 -> "%.1fM".format(v / 1e6)
     v >= 1_000 -> "%.1fK".format(v / 1e3)

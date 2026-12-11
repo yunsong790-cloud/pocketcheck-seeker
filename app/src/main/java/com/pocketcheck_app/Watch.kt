@@ -31,8 +31,8 @@ object WatchStore {
     fun load(context: Context): List<WatchItem> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY, null) ?: return emptyList()
-        val arr = JSONArray(raw)
-        return (0 until arr.length()).map { i ->
+        val arr = try { JSONArray(raw) } catch (e: Exception) { return emptyList() }
+        return (0 until arr.length()).mapNotNull { i -> try {
             val o = arr.getJSONObject(i)
             WatchItem(
                 address = o.getString("address"),
@@ -42,7 +42,7 @@ object WatchStore {
                 lastScore = if (o.has("lastScore") && !o.isNull("lastScore")) o.getInt("lastScore") else null,
                 alertPct = o.optDouble("alertPct", 10.0),
             )
-        }
+        } catch (e: Exception) { null } }
     }
 
     fun save(context: Context, items: List<WatchItem>) {

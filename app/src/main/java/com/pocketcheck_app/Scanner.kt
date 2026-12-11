@@ -34,6 +34,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 // Camera QR scanner: point at a token QR (from X, Telegram, a launchpad page)
 // and PocketCheck checks it before you buy. Phone-only by design.
@@ -84,7 +85,7 @@ private fun CameraPreview(onFound: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
-    var delivered by remember { mutableStateOf(false) }
+    val delivered = remember { AtomicBoolean(false) }
 
     DisposableEffect(Unit) {
         onDispose { executor.shutdown() }
@@ -106,7 +107,7 @@ private fun CameraPreview(onFound: (String) -> Unit) {
                     .build()
                 analysis.setAnalyzer(executor) { proxy: ImageProxy ->
                     val mediaImage = proxy.image
-                    if (mediaImage != null && !delivered) {
+                    if (mediaImage != null && !delivered.get()) {
                         val image = InputImage.fromMediaImage(
                             mediaImage, proxy.imageInfo.rotationDegrees
                         )
@@ -114,8 +115,7 @@ private fun CameraPreview(onFound: (String) -> Unit) {
                             .addOnSuccessListener { barcodes: List<Barcode> ->
                                 val raw = barcodes.firstOrNull()?.rawValue
                                 val address = raw?.let { extractAddress(it) }
-                                if (address != null && !delivered) {
-                                    delivered = true
+                                if (address != null && delivered.compareAndSet(false, true)) {
                                     onFound(address)
                                 }
                             }

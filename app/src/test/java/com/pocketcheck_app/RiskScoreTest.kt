@@ -46,4 +46,21 @@ class RiskScoreTest {
     @Test fun extractAddressRejectsGarbage() {
         assertEquals(null, extractAddress("hello world"))
     }
+
+    @Test fun shareFormatHasNoPlusSign() {
+        assertEquals("41.0%", fmtShare(40.97))
+        assertEquals("+2.0%", fmtPct(2.0))
+    }
+
+    @Test fun reasonsNeverShowSignedShare() {
+        val r = scoreToken(report(top10 = 85.0))
+        assertTrue(r.reasons.none { it.second.contains("own +") })
+    }
+
+    @Test fun extractAddressFromUrl() {
+        assertEquals(
+            "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+            extractAddress("https://example.com/token/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263")
+        )
+    }
 }
