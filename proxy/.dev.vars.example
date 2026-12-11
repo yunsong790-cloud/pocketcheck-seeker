@@ -1,0 +1,7 @@
+# Local proxy development only.
+# Copy to `.dev.vars` (git-ignored) and fill in your real key there:
+#   cp .dev.vars.example .dev.vars
+# Production uses a Worker secret instead:
+#   npx wrangler secret put COINGECKO_API_KEY
+# NEVER commit a real key. NEVER put this key in the Android app.
+COINGECKO_API_KEY=CG-xxxxxxxxxxxxxxxxxxxxxxxxxxxx

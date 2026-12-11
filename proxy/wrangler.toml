@@ -1,0 +1,27 @@
+# PocketCheck CoinGecko proxy — Cloudflare Worker configuration.
+# Docs: https://developers.cloudflare.com/workers/wrangler/configuration/
+#
+# The CoinGecko API key is NOT stored here. Set it as a secret:
+#   npx wrangler secret put COINGECKO_API_KEY
+# For local dev, put it in .dev.vars (git-ignored, see .dev.vars.example).
+
+name = "pocketcheck-proxy"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+# Which CoinGecko plan the secret key belongs to:
+#   "analyst" / "pro" -> pro-api.coingecko.com + x-cg-pro-api-key header
+#   "demo"            -> api.coingecko.com     + x-cg-demo-api-key header
+# Onchain (GeckoTerminal) endpoints require Analyst or above.
+COINGECKO_PLAN = "analyst"
+
+# Optional: attach a custom domain instead of *.workers.dev
+# routes = [{ pattern = "proxy.example.com", custom_domain = true }]
+
+# Optional but recommended before public launch: rate-limit abusive IPs
+# with a Cloudflare WAF rate-limiting rule on this Worker's hostname
+# (dashboard: Security > WAF > Rate limiting rules), e.g. 60 req/min/IP.
+# The Worker itself also edge-caches responses (see src/index.js) to
+# protect the CoinGecko plan quota.

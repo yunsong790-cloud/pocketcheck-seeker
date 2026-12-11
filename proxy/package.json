@@ -1,0 +1,1 @@
+{"description":"Cloudflare Worker proxy for the CoinGecko API — keeps the API key out of the PocketCheck APK.","devDependencies":{"wrangler":"^4.0.0"},"name":"pocketcheck-proxy","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev","tail":"wrangler tail"},"type":"module","version":"1.0.0"}
