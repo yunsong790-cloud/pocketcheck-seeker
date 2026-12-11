@@ -139,21 +139,32 @@ fun PocketCheckApp(
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            TabButton("Trending", tab == Tab.HOME) { tab = Tab.HOME }
-            TabButton("Check", tab == Tab.CHECK) { tab = Tab.CHECK }
-            TabButton("Watch", tab == Tab.WATCH) { tab = Tab.WATCH }
-            TabButton("Wallet", tab == Tab.WALLET) { tab = Tab.WALLET }
+            TabButton("Trending", tab == Tab.HOME, Modifier.weight(1f)) { tab = Tab.HOME }
+            TabButton("Check", tab == Tab.CHECK, Modifier.weight(1f)) { tab = Tab.CHECK }
+            TabButton("Watch", tab == Tab.WATCH, Modifier.weight(1f)) { tab = Tab.WATCH }
+            TabButton("Wallet", tab == Tab.WALLET, Modifier.weight(1f)) { tab = Tab.WALLET }
         }
     }
 }
 
 @Composable
-private fun TabButton(label: String, selected: Boolean, onClick: () -> Unit) {
-    if (selected) Button(onClick = onClick) { Text(label) }
-    else OutlinedButton(onClick = onClick) { Text(label) }
+private fun TabButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val content: @Composable () -> Unit = {
+        Text(label, maxLines = 1, softWrap = false, fontSize = 13.sp)
+    }
+    if (selected) Button(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+    ) { content() }
+    else OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+    ) { content() }
 }
 
 @Composable
@@ -170,7 +181,7 @@ fun HomeScreen(onPoolClick: (String) -> Unit, onScan: () -> Unit, onPaste: () ->
                 solPrice = Api.solPriceUsd()
                 pools = Api.trendingPools()
             } catch (e: Exception) {
-                error = "Couldn't load trending pools (${e.message}). Pull to retry."
+                error = "Couldn't load trending pools right now. Check your connection and tap Retry."
             }
         }
     }

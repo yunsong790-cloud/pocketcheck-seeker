@@ -42,7 +42,15 @@ object Api {
     } catch (e: Exception) { null }
 
     suspend fun trendingPools(): List<Pool> {
-        val root = get("$CG/onchain/networks/solana/trending_pools")
+        // CoinGecko /onchain requires an API key (401 keyless, seen on device).
+        // GeckoTerminal is CoinGecko's onchain API with the same JSON shape and
+        // works keyless; with a proxy configured, trending goes through it so
+        // the Analyst key stays server-side.
+        val proxy = BuildConfig.PROXY_BASE_URL.trimEnd('/')
+        val url = if (proxy.isNotEmpty())
+            "$proxy/onchain/networks/solana/trending_pools"
+        else "$GT/networks/solana/trending_pools"
+        val root = get(url)
         val arr = root.getJSONArray("data")
         return (0 until arr.length()).map { i ->
             val p = arr.getJSONObject(i)

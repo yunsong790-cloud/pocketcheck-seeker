@@ -50,7 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         seekerConnect.authorization
             .onEach { authorization -> _uiState.update { it.copy(address = authorization?.accounts?.first()?.address) } }
             .launchIn(viewModelScope)
-        viewModelScope.launch { try { seekerConnect.restore() } catch (e: Exception) { _uiState.update { it.copy(message = "Wallet restore skipped: ${e.message}") } } }
+        viewModelScope.launch { try { seekerConnect.restore() } catch (e: Exception) { _uiState.update { it.copy(message = null) } } }
     }
 
     fun connect(host: ComponentActivity) = host.lifecycleScope.launch {
@@ -75,7 +75,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val message = action()
             _uiState.update { it.copy(message = message) }
         } catch (e: Exception) {
-            _uiState.update { it.copy(message = "Failed: ${e.message}") }
+            _uiState.update { it.copy(message = "That didn't work. Please try again.") }
         } finally {
             _uiState.update { it.copy(isLoading = false) }
         }
