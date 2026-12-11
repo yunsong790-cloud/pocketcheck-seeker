@@ -21,8 +21,8 @@ android {
         release {
             // Hackathon build: sign with the debug key so judges can install the APK directly.
             signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false // R8 broke startup on device (empty keep rules); hackathon build ships unminified
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

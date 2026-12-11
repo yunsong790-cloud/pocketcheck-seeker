@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        WatchWorker.schedule(this)
+        try { WatchWorker.schedule(this) } catch (e: Exception) { /* alerts optional; never block startup */ }
         setContent {
             PocketcheckAppTheme {
                 val viewModel: MainViewModel = viewModel()
