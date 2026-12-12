@@ -4,16 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FmtUsdTest {
-    @Test fun smallPricesUseSubscriptZeros() {
-        assertEquals("$0.0₃27", fmtUsd(0.00027))
-        assertEquals("$0.0₄54", fmtUsd(0.000054))
-        assertEquals("$0.0₅40", fmtUsd(0.0000040))
-        assertEquals("$0.0₂12", fmtUsd(0.0012))
-        assertEquals("$0.0₈15", fmtUsd(0.0000000015))
-    }
-
-    @Test fun roundingAcrossDecade() {
-        assertEquals("$0.0₂10", fmtUsd(0.000996))
+    @Test fun smallPricesUsePlainDecimals() {
+        assertEquals("$0.00028", fmtUsd(0.00028))
+        assertEquals("$0.000053", fmtUsd(0.000053))
+        assertEquals("$0.0000039", fmtUsd(0.0000039))
+        assertEquals("$0.0012", fmtUsd(0.0012))
+        assertEquals("$0.000996", fmtUsd(0.000996))
+        assertEquals("$<0.00000001", fmtUsd(0.0000000015))
     }
 
     @Test fun normalPricesUnchanged() {

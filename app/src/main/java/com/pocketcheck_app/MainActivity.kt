@@ -957,7 +957,7 @@ fun WalletScreen(
             Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MintTextSecondary)
         }
         Text(
-            "Powered by Seeker Connect.\nMarket data by CoinGecko.",
+            "Powered by Seeker Connect.\nMarket data by CoinGecko.\nPocketCheck v1.0.6",
             style = MaterialTheme.typography.bodySmall,
             color = MintTextMuted,
             textAlign = TextAlign.Center,

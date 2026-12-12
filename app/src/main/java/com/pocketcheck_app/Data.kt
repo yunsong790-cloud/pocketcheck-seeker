@@ -317,17 +317,12 @@ fun fmtUsd(v: Double?): String {
         a >= 1 -> "$" + "%.2f".format(v)
         a >= 0.01 -> "$" + "%.4f".format(v)
         a > 0 -> {
-            // Subscript-zero notation (Dexscreener style): $0.0₃27 = $0.00027.
-            // zeros = count of zeros after the decimal point before the first
-            // significant digit; mantissa keeps two significant figures.
-            var zeros = (-log10(a)).toInt()
-            var mantissa = "%.1f".format(a * Math.pow(10.0, (zeros + 1).toDouble()))
-            if (mantissa == "10.0") { // rounded up across a decade, e.g. 0.000996
-                zeros -= 1
-                mantissa = "1.0"
-            }
-            val sub = zeros.toString().map { "₀₁₂₃₄₅₆₇₈₉"[it - '0'] }.joinToString("")
-            (if (v < 0) "-$0.0" else "$0.0") + sub + mantissa.replace(".", "")
+            // Plain full decimals, max 8 places, trailing zeros trimmed:
+            // 0.00028 -> $0.00028. No subscript/special glyphs (unreliable
+            // on some device fonts).
+            val s = "%.8f".format(v).trimEnd('0').trimEnd('.')
+            if (s == "0" || s == "-0") (if (v < 0) "-$<0.00000001" else "$<0.00000001")
+            else "$" + s
         }
         else -> "$0"
     }
