@@ -2,7 +2,7 @@
 
 **Paste a Solana token. Get a plain-English risk verdict in seconds — before you ape.**
 
-PocketCheck is a native Android app built for the Solana Seeker phone. Someone drops a token address in a group chat, you scan the QR or paste the mint, and PocketCheck answers the only question that matters first: *what could go wrong here?* It combines CoinGecko / GeckoTerminal market data with on-chain checks and turns them into one 0–100 safety score plus a short, human explanation — no charts to decode, no jargon wall.
+PocketCheck is a native Android app built for the Solana Seeker phone. Someone drops a token address in a group chat, you scan the QR, choose a saved QR screenshot, or paste the mint, and PocketCheck answers the only question that matters first: *what could go wrong here?* It combines CoinGecko / GeckoTerminal market data with on-chain checks and turns them into one 0–100 safety score plus a short, human explanation — no charts to decode, no jargon wall.
 
 Built for the Superteam Earn **Long Tail Seeker** track.
 
@@ -12,11 +12,11 @@ Built for the Superteam Earn **Long Tail Seeker** track.
 
 ## Screenshots
 
-| Trending pools | Risk verdict | Watchlist | Wallet |
+| USDC evidence | Small-token unknowns | Wallet signature | Launcher icon |
 |---|---|---|---|
-| ![Trending](docs/screenshots/01-trending-pools.png) | ![Risk verdict](docs/screenshots/02-risk-verdict.png) | ![Watchlist](docs/screenshots/03-watchlist-alert.png) | ![Wallet](docs/screenshots/04-wallet.png) |
+| ![USDC evidence](docs/screenshots/final-usdc-evidence.jpg) | ![Small-token unknowns](docs/screenshots/final-small-token-unknown.jpg) | ![Wallet signature](docs/screenshots/final-wallet-signature.jpg) | ![Launcher icon](docs/screenshots/final-launcher-icon.png) |
 
-_Composite preview renders of the shipped UI with live market values from 2026-12-11 — labeled previews, not device captures. Replace with device captures before final submission if available._
+_Real Android device captures from the final v1.1.1 validation flow. Market values change over time._
 
 <!-- Example once captured:
 ![Risk verdict](docs/screenshots/01-risk-verdict.png)
@@ -25,25 +25,26 @@ _Composite preview renders of the shipped UI with live market values from 2026-1
 
 ## Download
 
-- **APK:** `pocketcheck.apk` — version **1.0.6**, **32.5 MB**, release build,
+- **APK:** `pocketcheck.apk` — version **1.1.1**, **32.9 MB**, release build,
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.6/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.0.6).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.1/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.1).
   To build it yourself, see [Setup](#setup) below.
-- **Demo video (85 seconds, composite demo of the previous UI — not a device recording):**
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.6/demo-composite.mp4
+- **Demo video (real Android device recording, under 3 minutes):**
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.1/demo-v111.mp4
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
 
-- **Token risk check** — scan a QR code or paste any Solana token mint address.
-  - One **0–100 safety score** (higher = safer) with a traffic-light band: 🟢 Looks solid / 🟡 Caution / 🔴 High risk.
+- **Token risk check** — scan a QR code, choose a saved QR image, or paste any Solana token mint address.
+  - One **0–100 safety score** (higher = safer) with a traffic-light band: 🟢 Looks solid / 🟡 Review advised / 🟠 Risky / 🔴 High risk.
   - A **plain-English verdict** first ("Liquidity is thin and the mint authority is still active — the supply can be inflated at any time"), details second.
-  - Six checks, each shown with its raw value so you can judge for yourself:
-    1. **Liquidity** — total USD liquidity across the token's pools.
-    2. **Pool age** — how long the oldest/main pool has existed.
-    3. **Mint & freeze authority** — whether the creator can still mint new tokens or freeze your account.
+  - **Evidence-based risk analysis** — each check is grouped as **Risk evidence**, **Checks passed**, or **Unknown checks**, with its actual value, a plain-language reason, and its CoinGecko data source. Unknown means the data was unavailable; it is never presented as a passed check.
+  - Core checks include:
+    1. **Liquidity** — USD liquidity in the selected pool.
+    2. **Pool age** — how long the selected pool has existed.
+    3. **Mint & freeze authority** — whether additional tokens can still be minted or token accounts can be frozen.
     4. **Holder concentration** — share held by the largest wallets.
     5. **Sell pressure** — recent buy vs. sell transaction balance.
     6. **GT Score** — GeckoTerminal's composite token score, when available.
@@ -53,23 +54,42 @@ _Composite preview renders of the shipped UI with live market values from 2026-1
 
 ### How the risk score works
 
-The score starts at 50 and every signal adds or subtracts points; each adjustment is shown in the app as a plain-English reason, so the verdict is fully auditable in `Data.kt` (`scoreToken`).
+The score starts at 50 and known signals add or subtract points using the weights below. Each check is shown in the app with its value, status, reason, and data source, so the verdict is fully auditable in `Data.kt` (`scoreToken`). Missing data is labeled unknown instead of being silently treated as safe or risky.
 
 | Signal | Effect |
 |---|---|
-| CoinGecko GT Score | −20…+20 around the midpoint |
+| GeckoTerminal GT Score | −20…+20 around the midpoint |
 | GeckoTerminal verified | +8 (unverified −4) |
 | Mint authority revoked / active | +8 / −10 |
 | Freeze authority revoked / active | +6 / −8 |
 | Top-10 holder concentration | +6 (≤20%) … −14 (>60%) |
 | Holder count | +6 (>50k) … −8 (<500) |
-| Top-pool liquidity | +10 (>$1M) … −12 (<$20k) |
+| Selected-pool liquidity | +10 (>$1M) … −12 (<$20k) |
 | Pool age | +6 (>180d) … −10 (<2d) |
 | 1h buy/sell pressure | +4 buy-heavy … −8 sell-heavy |
 | FDV / liquidity ratio | +3 healthy … −8 (>100x) |
 | Honeypot flag / dev holdings / extreme 24h move | −30 / up to −10 / up to −6 |
 
-Bands: **75–100 🟢 Looks solid · 55–74 Mostly OK · 35–54 🟡 Risky · 0–34 🔴 High risk.**
+Bands: **75–100 🟢 Looks solid · 55–74 🟡 Review advised · 35–54 🟠 Risky · 0–34 🔴 High risk.**
+
+### Reading the score
+
+PocketCheck evaluates observable risk signals. It does not decide whether a token is legitimate, fraudulent, or suitable for investment. A mid-range score such as 58/100 with **Review advised** means several signals deserve a closer look; it does not mean the token is a scam. For example, a centralized stablecoin can lose points for active mint and freeze authorities and concentrated holdings even when those controls are part of its design.
+
+The PocketCheck score and the GeckoTerminal GT Score are different systems. PocketCheck shows both instead of hiding one inside the other: the GT Score is one input, while PocketCheck also weighs authorities, holder concentration, selected-pool liquidity and age, recent trade counts, and the Solana FDV-to-liquidity ratio.
+
+Market-cap scope is labeled in the app. **MCap (all chains)** is the token's market cap across chains, while **Solana FDV** is based on the Solana-side supply data returned for the selected pool. They are not expected to match.
+
+### Pool selection
+
+PocketCheck does not blindly use the pool with the largest reported reserve. Upstream data can contain pools reporting a huge reserve with very little trading volume. Pools whose reserve is more than 100x their 24-hour volume are ignored first; among the remaining pools, PocketCheck selects the one with the largest reserve. If every pool is filtered out, it falls back to the pool with the most 24-hour trading volume. The app therefore says **Selected pool**, not simply **Largest pool**.
+
+### Known limitations
+
+- Wallet connection and message signing were verified end to end on a real Android phone with Solana Mobile's official Fake Wallet. The physical Seeker Seed Vault wallet has not been tested.
+- Saved-image QR decoding was verified on a real Android phone with USDC and BONK QR images. Camera decoding with a second screen or printed QR code still needs a final check.
+- Fake Wallet authorization still displayed "Verification failed" during final testing even though the deployed assetlinks document matched the APK package and signing-certificate fingerprint. The cause is unverified; connection and message signing still completed. The physical Seeker Seed Vault wallet has not been tested.
+- Market and holder data can lag, be incomplete for brand-new tokens, or change between checks. Always verify the mint address before buying.
 
 ## How CoinGecko API is used
 
@@ -80,7 +100,7 @@ PocketCheck uses **CoinGecko** (including its onchain / GeckoTerminal data) as t
 | `GET api.geckoterminal.com/api/v2/networks/solana/trending_pools` (keyless public GeckoTerminal; via proxy: CoinGecko onchain equivalent) | Trending pools screen |
 | `GET api.coingecko.com/api/v3/simple/price?ids=solana` | SOL/USD price for wallet balance (keyless) |
 | `GET …/onchain/networks/solana/tokens/{address}/info` (via proxy) or `api.geckoterminal.com/api/v2/networks/solana/tokens/{address}/info` (keyless fallback) | Name/symbol, GT Score, verified flag, holder count + top-10 distribution, mint/freeze authority, honeypot flag, dev holdings |
-| `GET …/onchain/networks/solana/tokens/{address}/pools` (via proxy) or GeckoTerminal equivalent | Top pool: price, liquidity (reserve), FDV/market cap, pool age, 1h/24h buys vs sells, volume, price change |
+| `GET …/onchain/networks/solana/tokens/{address}/pools` (via proxy) or GeckoTerminal equivalent | Selected pool: price, liquidity (reserve), Solana FDV / all-chain market cap, pool age, 1h/24h buys vs sells, volume, price change |
 
 A complementary **Solana RPC** call (devnet public RPC, no key) reads the connected wallet's SOL balance (`getBalance`).
 
@@ -92,7 +112,8 @@ Data attribution: **Market data by [CoinGecko](https://www.coingecko.com) / [Gec
 - **Wallet connection** uses Seeker Connect (Mobile Wallet Adapter under the hood) — the user approves the connection in their wallet; PocketCheck only receives the public address.
 - **Sign-message** proves wallet ownership without moving funds: the app asks the wallet to sign a human-readable message and displays the returned signature.
 - **SOL balance** is read via Solana RPC for the connected address and displayed with its USD value.
-- Designed phone-first for Seeker: QR scanning for token addresses, one-thumb verdict screen, local notifications for watchlist alerts. No seed phrase ever touches the app; keys stay in the wallet / Seed Vault.
+- **App identity** is served from `https://pocketcheck-app.yunsong790.workers.dev`, including `favicon.ico` and `/.well-known/assetlinks.json` for wallet verification of the Android package and signing certificate.
+- Designed phone-first for Seeker: camera and saved-image QR scanning for token addresses, one-thumb verdict screen, local notifications for watchlist alerts. No seed phrase ever touches the app; keys stay in the wallet / Seed Vault.
 
 ## API key handling — never in the APK
 
@@ -145,7 +166,7 @@ proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev/api/v3
 
 The `/api/v3` suffix is required: the app appends `/onchain/...` paths and
 the proxy allowlist expects the full `/api/v3/onchain/...` form. The shipped
-v1.0.6 APK was built against the project's public proxy
+v1.1.1 APK was built against the project's public proxy
 `https://pocketcheck-proxy.yunsong790.workers.dev/api/v3` (public URL, safe
 to share; the CoinGecko key stays in the Worker's secret store).
 

@@ -31,11 +31,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val dialogs = SeekerConnectDialogState()
 
-    // Replace with your app's own domain and host a Digital Asset Links file there so
-    // wallets can verify your app identity: https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
+    // The identity domain serves favicon.ico and /.well-known/assetlinks.json
+    // so wallets can verify this Android app's package and signing certificate.
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("PocketCheck", "https://github.com/yunsong790-cloud/pocketcheck-seeker", "favicon.ico"),
+            identity = DappIdentity("PocketCheck", "https://pocketcheck-app.yunsong790.workers.dev", "favicon.ico"),
             chain = "solana:devnet",
         ),
         MwaSeekerLink(application),
@@ -75,9 +75,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val message = action()
             _uiState.update { it.copy(message = message) }
         } catch (e: Exception) {
-            _uiState.update { it.copy(message = "That didn't work. Please try again.") }
+            _uiState.update { it.copy(message = walletErrorMessage(e)) }
         } finally {
             _uiState.update { it.copy(isLoading = false) }
         }
+    }
+}
+
+internal fun walletErrorMessage(error: Throwable): String {
+    val code = (error as? SeekerConnectException)?.code
+    return when (code) {
+        SeekerConnectException.Code.NO_WALLET_FOUND ->
+            "No compatible wallet was found on this phone."
+        SeekerConnectException.Code.ASSOCIATION_FAILED,
+        SeekerConnectException.Code.SESSION_CLOSED ->
+            "The wallet session ended. Try again and wait for the wallet to return automatically — do not switch apps."
+        SeekerConnectException.Code.AUTHORIZATION_DECLINED ->
+            "Wallet connection was declined. Tap Connect and approve in your wallet."
+        SeekerConnectException.Code.REQUEST_DECLINED ->
+            "The wallet request was declined. Nothing was signed."
+        SeekerConnectException.Code.CANCELLED ->
+            "The wallet request was cancelled. Nothing was signed."
+        SeekerConnectException.Code.WALLET_ERROR, null ->
+            "That didn't work. Please try again and wait for the wallet to return automatically."
     }
 }

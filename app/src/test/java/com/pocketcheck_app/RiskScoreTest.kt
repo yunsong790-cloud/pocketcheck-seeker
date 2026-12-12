@@ -54,7 +54,7 @@ class RiskScoreTest {
 
     @Test fun reasonsNeverShowSignedShare() {
         val r = scoreToken(report(top10 = 85.0))
-        assertTrue(r.reasons.none { it.second.contains("own +") })
+        assertTrue(r.evidence.none { it.explanation.contains("own +") })
     }
 
     @Test fun extractAddressFromUrl() {

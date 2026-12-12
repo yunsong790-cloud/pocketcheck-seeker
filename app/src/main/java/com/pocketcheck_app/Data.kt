@@ -84,12 +84,10 @@ object Api {
         else "$GT/networks/solana/tokens/$address/pools?page=1"
 
         val info = get(infoUrl).getJSONObject("data").getJSONObject("attributes")
-        val poolsRoot = try { get(poolsUrl) } catch (e: Exception) { null }
+        var poolsFetchFailed = false
+        val poolsRoot = try { get(poolsUrl) } catch (e: Exception) { poolsFetchFailed = true; null }
 
-        var best: Pool? = null
-        var price: Double? = null
-        var fdv: Double? = null
-        var mcap: Double? = null
+        val candidates = mutableListOf<PoolCandidate>()
         if (poolsRoot != null) {
             val arr = poolsRoot.optJSONArray("data")
             if (arr != null) for (i in 0 until arr.length()) {
@@ -102,8 +100,8 @@ object Api {
                     .optString("id").removePrefix("solana_")
                 if (base != address && quote != address) continue
                 val reserve = a.optString("reserve_in_usd").toDoubleOrNull() ?: 0.0
-                if (best == null || reserve > (best.reserveUsd ?: 0.0)) {
-                    best = Pool(
+                candidates += PoolCandidate(
+                    pool = Pool(
                         name = a.optString("name").replace("\n", " ").trim(),
                         address = a.optString("address"),
                         baseToken = base,
@@ -116,15 +114,20 @@ object Api {
                         buys1h = a.optJSONObject("transactions")?.optJSONObject("h1")?.optInt("buys") ?: 0,
                         sells1h = a.optJSONObject("transactions")?.optJSONObject("h1")?.optInt("sells") ?: 0,
                         dex = rel.optJSONObject("dex")?.optJSONObject("data")?.optString("id") ?: "",
-                    )
-                    price = if (base == address)
+                    ),
+                    priceUsd = if (base == address)
                         a.optString("base_token_price_usd").toDoubleOrNull()
-                    else a.optString("quote_token_price_usd").toDoubleOrNull()
-                    fdv = a.optString("fdv_usd").toDoubleOrNull()
-                    mcap = a.optString("market_cap_usd").toDoubleOrNull()
-                }
+                    else a.optString("quote_token_price_usd").toDoubleOrNull(),
+                    fdvUsd = a.optString("fdv_usd").toDoubleOrNull(),
+                    marketCapUsd = a.optString("market_cap_usd").toDoubleOrNull(),
+                )
             }
         }
+        val selected = selectPoolCandidate(candidates)
+        val best = selected?.pool
+        val price = selected?.priceUsd
+        val fdv = selected?.fdvUsd
+        val mcap = selected?.marketCapUsd
 
         val holders = info.optJSONObject("holders")
         val dist = holders?.optJSONObject("distribution_percentage")
@@ -134,7 +137,7 @@ object Api {
             symbol = info.optString("symbol", "?"),
             imageUrl = info.optString("image_url"),
             gtScore = if (info.has("gt_score") && !info.isNull("gt_score")) info.optDouble("gt_score") else null,
-            gtVerified = info.optBoolean("gt_verified", false),
+            gtVerified = if (info.has("gt_verified") && !info.isNull("gt_verified")) info.optBoolean("gt_verified") else null,
             holdersCount = holders?.optLong("count")?.takeIf { it > 0 },
             top10Pct = dist?.optString("top_10")?.toDoubleOrNull(),
             mintAuthority = info.optString("mint_authority"),
@@ -146,6 +149,8 @@ object Api {
             fdvUsd = fdv,
             marketCapUsd = mcap,
             topPool = best,
+            poolsFetchFailed = poolsFetchFailed,
+            checkedAtEpochMs = System.currentTimeMillis(),
         )
     }
 
@@ -186,13 +191,38 @@ data class Pool(
     } catch (e: Exception) { null }
 }
 
+internal data class PoolCandidate(
+    val pool: Pool,
+    val priceUsd: Double?,
+    val fdvUsd: Double?,
+    val marketCapUsd: Double?,
+)
+
+// Pick the largest plausible pool. Upstream data can contain pools whose
+// reported reserve is thousands of times their daily volume (for example a
+// near-$10B reserve with only ~$100K of 24h volume). Treating that reserve
+// as real liquidity would mislead the risk score, so first ignore pools
+// whose reserve is more than 100x their 24h volume. If every pool is
+// filtered out (a genuinely illiquid token), fall back to the pool with the
+// most actual trading volume instead of the largest reported reserve.
+internal fun selectPoolCandidate(candidates: List<PoolCandidate>): PoolCandidate? {
+    if (candidates.isEmpty()) return null
+    val plausible = candidates.filter { candidate ->
+        val reserve = candidate.pool.reserveUsd ?: 0.0
+        val volume = candidate.pool.volume24h ?: 0.0
+        reserve > 0.0 && volume > 0.0 && reserve / volume <= 100.0
+    }
+    return plausible.maxByOrNull { it.pool.reserveUsd ?: 0.0 }
+        ?: candidates.maxByOrNull { it.pool.volume24h ?: 0.0 }
+}
+
 data class TokenReport(
     val address: String,
     val name: String,
     val symbol: String,
     val imageUrl: String,
     val gtScore: Double?,
-    val gtVerified: Boolean,
+    val gtVerified: Boolean?,
     val holdersCount: Long?,
     val top10Pct: Double?,
     val mintAuthority: String,
@@ -203,108 +233,194 @@ data class TokenReport(
     val fdvUsd: Double?,
     val marketCapUsd: Double?,
     val topPool: Pool?,
+    val poolsFetchFailed: Boolean = false,
+    val checkedAtEpochMs: Long = System.currentTimeMillis(),
 )
 
-data class RiskResult(val score: Int, val verdict: String, val reasons: List<Pair<Boolean, String>>)
+enum class EvidenceStatus { NORMAL, RISK, UNKNOWN }
+
+data class RiskEvidence(
+    val title: String,
+    val value: String,
+    val explanation: String,
+    val status: EvidenceStatus,
+    val source: String,
+)
+
+data class RiskResult(val score: Int, val verdict: String, val evidence: List<RiskEvidence>)
 
 // Transparent, explainable risk score 0-100 (higher = safer).
-// Every point is traceable to a CoinGecko/GeckoTerminal field shown in the UI.
+// The scoring weights are unchanged. Missing data is reported as UNKNOWN
+// instead of being silently treated as either safe or risky.
 fun scoreToken(r: TokenReport): RiskResult {
     var score = 50
-    val reasons = mutableListOf<Pair<Boolean, String>>()
-    fun add(delta: Int, good: Boolean, text: String) {
+    val evidence = mutableListOf<RiskEvidence>()
+    fun add(delta: Int, status: EvidenceStatus, title: String, value: String, explanation: String, source: String) {
         score += delta
-        reasons += good to text
+        evidence += RiskEvidence(title, value, explanation, status, source)
+    }
+    val tokenInfo = "CoinGecko token info"
+    val poolData = "CoinGecko pool data"
+
+    if (r.gtScore == null) {
+        add(0, EvidenceStatus.UNKNOWN, "GT Score", "Unavailable", "CoinGecko did not return a GT Score for this token.", tokenInfo)
+    } else {
+        val value = r.gtScore
+        val d = ((value - 50) / 2.5).toInt().coerceIn(-20, 20)
+        add(
+            d,
+            if (value >= 50) EvidenceStatus.NORMAL else EvidenceStatus.RISK,
+            "GT Score",
+            "${value.toInt()}/100",
+            if (value >= 50) "At or above PocketCheck's 50-point review threshold." else "Below PocketCheck's 50-point review threshold.",
+            tokenInfo,
+        )
     }
 
-    r.gtScore?.let {
-        val d = ((it - 50) / 2.5).toInt().coerceIn(-20, 20)
-        add(d, it >= 50, "CoinGecko GT Score ${it.toInt()}/100")
+    when (r.gtVerified) {
+        true -> add(8, EvidenceStatus.NORMAL, "Token info verification", "Verified", "Token information is verified by GeckoTerminal.", tokenInfo)
+        false -> add(-4, EvidenceStatus.RISK, "Token info verification", "Not verified", "Token information is not verified by GeckoTerminal.", tokenInfo)
+        null -> add(0, EvidenceStatus.UNKNOWN, "Token info verification", "Unavailable", "CoinGecko did not return the verification status.", tokenInfo)
     }
-    if (r.gtVerified) add(8, true, "Verified by GeckoTerminal")
-    else add(-4, false, "Not verified by GeckoTerminal")
 
     when (r.mintAuthority.lowercase()) {
-        "no" -> add(8, true, "Mint authority revoked — supply can't be inflated")
-        "yes" -> add(-10, false, "Mint authority still active — supply can be inflated")
-        else -> add(-2, false, "Mint authority unknown")
+        "no" -> add(8, EvidenceStatus.NORMAL, "Mint authority", "Revoked", "Additional tokens cannot be minted.", tokenInfo)
+        "yes" -> add(-10, EvidenceStatus.RISK, "Mint authority", "Active", "Additional tokens can be minted.", tokenInfo)
+        else -> add(0, EvidenceStatus.UNKNOWN, "Mint authority", "Unavailable", "CoinGecko did not confirm whether mint authority is active.", tokenInfo)
     }
     when (r.freezeAuthority.lowercase()) {
-        "no" -> add(6, true, "Freeze authority revoked — your tokens can't be frozen")
-        "yes" -> add(-8, false, "Freeze authority active — holdings could be frozen")
-        else -> add(-2, false, "Freeze authority unknown")
+        "no" -> add(6, EvidenceStatus.NORMAL, "Freeze authority", "Revoked", "Token accounts cannot be frozen.", tokenInfo)
+        "yes" -> add(-8, EvidenceStatus.RISK, "Freeze authority", "Active", "Token accounts can be frozen.", tokenInfo)
+        else -> add(0, EvidenceStatus.UNKNOWN, "Freeze authority", "Unavailable", "CoinGecko did not confirm whether freeze authority is active.", tokenInfo)
     }
-    if (r.isHoneypot.equals("yes", true)) add(-30, false, "Flagged as possible honeypot")
-    r.devHoldingPct?.let {
-        if (it > 10) add(-10, false, "Developer holds ${fmtShare(it)} of supply")
-        else if (it > 0) add(-3, false, "Developer holds ${fmtShare(it)} of supply")
+
+    when {
+        r.isHoneypot.equals("yes", true) ->
+            add(-30, EvidenceStatus.RISK, "Honeypot check", "Flagged", "Flagged as a possible honeypot.", tokenInfo)
+        r.isHoneypot.equals("no", true) ->
+            add(0, EvidenceStatus.NORMAL, "Honeypot check", "Not flagged", "CoinGecko did not flag this token as a honeypot.", tokenInfo)
+        else ->
+            add(0, EvidenceStatus.UNKNOWN, "Honeypot check", "Unavailable", "CoinGecko did not return a honeypot result.", tokenInfo)
     }
-    r.top10Pct?.let {
+
+    if (r.devHoldingPct == null) {
+        add(0, EvidenceStatus.UNKNOWN, "Developer holding", "Unavailable", "CoinGecko did not return the developer holding percentage.", tokenInfo)
+    } else {
+        val value = r.devHoldingPct
         when {
-            it > 60 -> add(-14, false, "Top 10 holders own ${fmtShare(it)} — very concentrated")
-            it > 40 -> add(-7, false, "Top 10 holders own ${fmtShare(it)}")
-            it > 20 -> add(2, true, "Top 10 holders own ${fmtShare(it)}")
-            else -> add(6, true, "Top 10 holders own only ${fmtShare(it)} — well distributed")
+            value > 10 -> add(-10, EvidenceStatus.RISK, "Developer holding", fmtShare(value), "The developer holds more than 10% of supply.", tokenInfo)
+            value > 0 -> add(-3, EvidenceStatus.RISK, "Developer holding", fmtShare(value), "The developer still holds part of the supply.", tokenInfo)
+            else -> add(0, EvidenceStatus.NORMAL, "Developer holding", "0%", "No developer holding was reported.", tokenInfo)
         }
     }
-    r.holdersCount?.let {
+
+    if (r.top10Pct == null) {
+        add(0, EvidenceStatus.UNKNOWN, "Top 10 holders", "Unavailable", "CoinGecko did not return holder concentration.", tokenInfo)
+    } else {
+        val value = r.top10Pct
         when {
-            it > 50_000 -> add(6, true, "${fmtCount(it)} holders")
-            it > 5_000 -> add(3, true, "${fmtCount(it)} holders")
-            it < 500 -> add(-8, false, "Only ${fmtCount(it)} holders")
-            else -> reasons += false to "${fmtCount(it)} holders"
+            value > 60 -> add(-14, EvidenceStatus.RISK, "Top 10 holders", fmtShare(value), "Supply is very concentrated in the top 10 holders.", tokenInfo)
+            value > 40 -> add(-7, EvidenceStatus.RISK, "Top 10 holders", fmtShare(value), "The top 10 holders control a large share of supply.", tokenInfo)
+            value > 20 -> add(2, EvidenceStatus.NORMAL, "Top 10 holders", fmtShare(value), "Holder concentration is within PocketCheck's review range.", tokenInfo)
+            else -> add(6, EvidenceStatus.NORMAL, "Top 10 holders", fmtShare(value), "Supply is comparatively well distributed.", tokenInfo)
         }
     }
+
+    if (r.holdersCount == null) {
+        add(0, EvidenceStatus.UNKNOWN, "Holder count", "Unavailable", "CoinGecko did not return the number of holders.", tokenInfo)
+    } else {
+        val value = r.holdersCount
+        when {
+            value > 50_000 -> add(6, EvidenceStatus.NORMAL, "Holder count", fmtCount(value), "More than 50,000 holders were reported.", tokenInfo)
+            value > 5_000 -> add(3, EvidenceStatus.NORMAL, "Holder count", fmtCount(value), "More than 5,000 holders were reported.", tokenInfo)
+            value < 500 -> add(-8, EvidenceStatus.RISK, "Holder count", fmtCount(value), "Fewer than 500 holders were reported.", tokenInfo)
+            else -> add(0, EvidenceStatus.NORMAL, "Holder count", fmtCount(value), "Holder count is above PocketCheck's 500-holder warning threshold.", tokenInfo)
+        }
+    }
+
     val pool = r.topPool
     if (pool == null) {
-        add(-15, false, "No active liquidity pool found")
-    } else {
-        val liq = pool.reserveUsd ?: 0.0
-        when {
-            liq > 1_000_000 -> add(10, true, "Deep liquidity: ${fmtUsd(liq)} in top pool")
-            liq > 100_000 -> add(5, true, "Liquidity ${fmtUsd(liq)} in top pool")
-            liq > 20_000 -> add(-2, false, "Thin liquidity: ${fmtUsd(liq)} — slippage risk")
-            else -> add(-12, false, "Very thin liquidity: ${fmtUsd(liq)} — hard to exit")
+        if (r.poolsFetchFailed) {
+            add(0, EvidenceStatus.UNKNOWN, "Liquidity pool", "Unavailable", "Pool data could not be loaded, so liquidity could not be checked.", poolData)
+        } else {
+            add(-15, EvidenceStatus.RISK, "Liquidity pool", "None found", "No active liquidity pool was found.", poolData)
         }
-        pool.ageDays?.let { days ->
+    } else {
+        val liq = pool.reserveUsd
+        if (liq == null) {
+            add(0, EvidenceStatus.UNKNOWN, "Selected pool liquidity", "Unavailable", "CoinGecko did not return the selected pool's reserve.", poolData)
+        } else {
             when {
-                days > 180 -> add(6, true, "Top pool is ${days.toInt()} days old")
-                days > 30 -> add(3, true, "Top pool is ${days.toInt()} days old")
-                days < 2 -> add(-10, false, "Top pool created ${fmtAge(days)} ago — brand new")
-                days < 7 -> add(-5, false, "Top pool only ${days.toInt()} days old")
-                else -> reasons += true to "Top pool ${days.toInt()} days old"
+                liq > 1_000_000 -> add(10, EvidenceStatus.NORMAL, "Selected pool liquidity", fmtUsd(liq), "Liquidity is above $1M in the selected pool.", poolData)
+                liq > 100_000 -> add(5, EvidenceStatus.NORMAL, "Selected pool liquidity", fmtUsd(liq), "Liquidity is above $100K in the selected pool.", poolData)
+                liq > 20_000 -> add(-2, EvidenceStatus.RISK, "Selected pool liquidity", fmtUsd(liq), "Liquidity is thin, so slippage risk is higher.", poolData)
+                else -> add(-12, EvidenceStatus.RISK, "Selected pool liquidity", fmtUsd(liq), "Liquidity is very thin and exiting may be difficult.", poolData)
             }
         }
+
+        val ageDays = pool.ageDays
+        if (ageDays == null) {
+            add(0, EvidenceStatus.UNKNOWN, "Selected pool age", "Unavailable", "CoinGecko did not return a usable pool creation time.", poolData)
+        } else {
+            when {
+                ageDays > 180 -> add(6, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 180 days.", poolData)
+                ageDays > 30 -> add(3, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 30 days.", poolData)
+                ageDays < 2 -> add(-10, EvidenceStatus.RISK, "Selected pool age", fmtAge(ageDays), "The selected pool is brand new.", poolData)
+                ageDays < 7 -> add(-5, EvidenceStatus.RISK, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is less than a week old.", poolData)
+                else -> add(0, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is at least a week old.", poolData)
+            }
+        }
+
         val total = pool.buys1h + pool.sells1h
-        if (total >= 20) {
+        if (total < 20) {
+            add(0, EvidenceStatus.UNKNOWN, "Trade counts (1h)", "${pool.buys1h} buys / ${pool.sells1h} sells", "Too few trades in the last hour to judge buy/sell balance.", poolData)
+        } else {
             val sellShare = pool.sells1h.toDouble() / total
             when {
-                sellShare > 0.65 -> add(-8, false, "Sell pressure: ${pool.sells1h} sells vs ${pool.buys1h} buys in the last hour")
-                sellShare < 0.35 -> add(4, true, "Buy pressure: ${pool.buys1h} buys vs ${pool.sells1h} sells in the last hour")
-                else -> reasons += true to "Balanced flow: ${pool.buys1h} buys / ${pool.sells1h} sells (1h)"
+                sellShare > 0.65 -> add(-8, EvidenceStatus.RISK, "Trade counts (1h)", "${pool.sells1h} sells / ${pool.buys1h} buys", "Sell pressure was high in the last hour.", poolData)
+                sellShare < 0.35 -> add(4, EvidenceStatus.NORMAL, "Trade counts (1h)", "${pool.buys1h} buys / ${pool.sells1h} sells", "Buy pressure was stronger in the last hour.", poolData)
+                else -> add(0, EvidenceStatus.NORMAL, "Trade counts (1h)", "${pool.buys1h} buys / ${pool.sells1h} sells", "Buy and sell counts were comparatively balanced.", poolData)
             }
         }
-        pool.change24h?.let {
-            if (abs(it) > 100) add(-6, false, "Price moved ${fmtPct(it)} in 24h — extremely volatile")
-            else if (it < -40) add(-5, false, "Down ${fmtPct(abs(it))} in 24h")
+
+        if (pool.change24h == null) {
+            add(0, EvidenceStatus.UNKNOWN, "Price change (24h)", "Unavailable", "CoinGecko did not return the selected pool's 24-hour price change.", poolData)
+        } else {
+            val change = pool.change24h
+            when {
+                abs(change) > 100 -> add(-6, EvidenceStatus.RISK, "Price change (24h)", fmtPct(change), "Price moved more than 100% in 24 hours, which is extremely volatile.", poolData)
+                change < -40 -> add(-5, EvidenceStatus.RISK, "Price change (24h)", fmtPct(change), "Price fell more than 40% in 24 hours.", poolData)
+                else -> add(0, EvidenceStatus.NORMAL, "Price change (24h)", fmtPct(change), "The 24-hour move did not cross PocketCheck's volatility warning thresholds.", poolData)
+            }
         }
-        // FDV vs liquidity: a huge valuation on a puddle of liquidity is the classic trap.
+
         val fdv = r.fdvUsd
-        if (fdv != null && liq > 0) {
+        if (fdv == null || liq == null || liq <= 0) {
+            add(0, EvidenceStatus.UNKNOWN, "Solana FDV vs liquidity", "Unavailable", "FDV or selected-pool liquidity was missing, so this ratio could not be checked.", poolData)
+        } else {
             val ratio = fdv / liq
-            if (ratio > 100) add(-8, false, "FDV is ${ratio.toInt()}x the liquidity — exit door is tiny")
-            else if (ratio < 10) add(3, true, "FDV/liquidity ratio is healthy (${"%.1f".format(ratio)}x)")
+            when {
+                ratio > 100 -> add(-8, EvidenceStatus.RISK, "Solana FDV vs liquidity", "${ratio.toInt()}x", "Solana FDV (${fmtUsd(fdv)}) is ${ratio.toInt()}x the selected pool's liquidity, so large trades may move the price.", poolData)
+                ratio < 10 -> add(3, EvidenceStatus.NORMAL, "Solana FDV vs liquidity", "${"%.1f".format(ratio)}x", "The FDV-to-liquidity ratio is below 10x.", poolData)
+                else -> add(0, EvidenceStatus.NORMAL, "Solana FDV vs liquidity", "${"%.1f".format(ratio)}x", "The ratio did not cross PocketCheck's 100x warning threshold.", poolData)
+            }
         }
     }
 
     score = score.coerceIn(0, 100)
     val verdict = when {
         score >= 75 -> "Looks solid — still do your own research"
-        score >= 55 -> "Mostly OK — check the warnings below"
+        score >= 55 -> "Review advised — check the warnings below"
         score >= 35 -> "Risky — small size only, if at all"
         else -> "High risk — walk away unless you know exactly why"
     }
-    return RiskResult(score, verdict, reasons)
+    return RiskResult(score, verdict, evidence)
+}
+
+internal fun marketScopeLine(priceUsd: Double?, marketCapUsd: Double?, fdvUsd: Double?): String = when {
+    marketCapUsd != null -> "${fmtUsd(priceUsd)}  ·  MCap ${fmtUsd(marketCapUsd)} (all chains)"
+    fdvUsd != null -> "${fmtUsd(priceUsd)}  ·  Solana FDV ${fmtUsd(fdvUsd)}"
+    else -> "${fmtUsd(priceUsd)}  ·  Market cap unavailable"
 }
 
 fun fmtUsd(v: Double?): String {
@@ -328,7 +444,11 @@ fun fmtUsd(v: Double?): String {
     }
 }
 
-fun fmtPct(v: Double): String = (if (v > 0) "+" else "") + "%.1f".format(v) + "%"
+fun fmtPct(v: Double): String {
+    val rounded = "%.1f".format(v)
+    return if (rounded == "0.0" || rounded == "-0.0") "0.0%"
+    else (if (v > 0) "+" else "") + rounded + "%"
+}
 // Share of supply: never signed (fmtPct is for price moves).
 fun fmtShare(v: Double): String = "%.1f".format(v) + "%"
 fun fmtCount(v: Long): String = when {

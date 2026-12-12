@@ -1,0 +1,9 @@
+name = "pocketcheck-app"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+# Public signing-certificate fingerprints, comma-separated.
+# Update after each signed release build if the signing certificate changes.
+APP_CERT_SHA256_FINGERPRINTS = "1D:9A:0C:47:50:CE:A6:43:10:2D:98:0E:AC:AE:F5:31:39:05:F2:C8:22:79:AD:C4:34:51:B1:16:C4:C1:FB:4D,C9:89:B2:A2:49:FF:11:2C:77:08:8F:4F:01:BA:BF:FB:C2:D7:18:4A:99:50:2C:7A:B9:1F:28:45:B4:55:1A:BB"
