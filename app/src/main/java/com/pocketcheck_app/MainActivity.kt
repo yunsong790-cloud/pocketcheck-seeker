@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PocketCheckApp(
+                        initialCheckAddress = intent?.getStringExtra("token_address"),
                         wallet = state,
                         onConnect = { viewModel.connect(this) },
                         onSign = { msg -> viewModel.signMessage(this, msg) },
@@ -124,13 +125,14 @@ private enum class Tab { HOME, CHECK, WATCH, WALLET }
 
 @Composable
 fun PocketCheckApp(
+    initialCheckAddress: String? = null,
     wallet: WalletUiState,
     onConnect: () -> Unit,
     onSign: (String) -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    var tab by remember { mutableStateOf(Tab.HOME) }
-    var checkAddress by remember { mutableStateOf<String?>(null) }
+    var tab by remember { mutableStateOf(if (initialCheckAddress.isNullOrBlank()) Tab.HOME else Tab.CHECK) }
+    var checkAddress by remember { mutableStateOf(initialCheckAddress) }
     var scanning by remember { mutableStateOf(false) }
 
     if (scanning) {
@@ -1104,8 +1106,7 @@ fun WalletScreen(
                     Text("Connected: ${state.address.take(4)}…${state.address.takeLast(4)}", style = MaterialTheme.typography.titleSmall)
                     balance?.let { b ->
                         Text(
-                            "Devnet (test network) balance: ${"%.4f".format(b)} SOL" +
-                                (solPrice?.let { " ≈ ${fmtUsd(b * it)}" } ?: ""),
+                            "Devnet (test network) balance: ${"%.4f".format(b)} SOL (test tokens, no market value)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MintTextSecondary,
                         )

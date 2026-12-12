@@ -95,15 +95,16 @@ class WatchWorker(context: Context, params: WorkerParameters) :
                 if (oldPrice != null && newPrice != null && oldPrice > 0) {
                     val move = (newPrice - oldPrice) / oldPrice * 100
                     if (abs(move) >= item.alertPct) {
-                        notify(
+                        notify(item.address,
                             "${item.symbol} moved ${fmtPct(move)}",
                             "Now ${fmtUsd(newPrice)} · PocketCheck score ${risk.score}/100. Tap to re-check before you act."
                         )
                     }
                 }
                 val oldScore = item.lastScore
-                if (oldScore != null && risk.score <= oldScore - 15) {
-                    notify(
+                val unknownCount = risk.evidence.count { it.status == EvidenceStatus.UNKNOWN }
+                if (oldScore != null && unknownCount < 6 && risk.score <= oldScore - 15) {
+                    notify(item.address,
                         "${item.symbol} risk score dropped",
                         "Score ${oldScore} → ${risk.score}. ${risk.verdict}"
                     )
@@ -117,7 +118,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
         return Result.success()
     }
 
-    private fun notify(title: String, text: String) {
+    private fun notify(address: String, title: String, text: String) {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             "pocketcheck_alerts", "PocketCheck alerts",
@@ -126,6 +127,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
         manager.createNotificationChannel(channel)
         val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("token_address", address)
         }
         val pending = PendingIntent.getActivity(
             applicationContext, 0, openIntent,
