@@ -47,6 +47,8 @@ const ROUTES = [
   { pattern: /^\/api\/v3\/onchain\/networks\/solana\/trending_pools$/, cacheTtl: 60 },
   // New pools on Solana.
   { pattern: /^\/api\/v3\/onchain\/networks\/solana\/new_pools$/, cacheTtl: 60 },
+  // Pool OHLCV for the in-app mini chart.
+  { pattern: new RegExp(`^/api/v3/onchain/networks/solana/pools/${ADDR}/ohlcv/(minute|hour|day)$`), cacheTtl: 300 },
   // Single pool detail.
   { pattern: new RegExp(`^/api/v3/onchain/networks/solana/pools/${ADDR}$`), cacheTtl: 30 },
   // SOL/USD price for wallet balance display.
@@ -57,14 +59,47 @@ const ROUTES = [
 
 // Only these query parameters may pass through. Everything else —
 // including anything that looks like a key — is dropped.
-const ALLOWED_PARAMS = new Set([
-  "ids",
-  "vs_currencies",
-  "include",
-  "page",
-  "duration",
-  "sort",
+// Param name -> allowed values (null = small numeric range check below).
+// Strict values stop cache-busting: junk params can no longer mint endless
+// distinct cache keys and burn the CoinGecko quota.
+const ALLOWED_PARAMS = new Map([
+  ["ids", new Set(["solana"])],
+  ["vs_currencies", new Set(["usd"])],
+  ["include", new Set(["market_cap", "24hr_vol", "24hr_change", "last_updated_at"])],
+  ["page", null],
+  ["duration", new Set(["24h"])],
+  ["sort", new Set(["h24_volume_usd_desc", "h24_tx_count_desc"])],
+  ["timeframe", new Set(["minute", "hour", "day"])],
+  ["aggregate", null],
+  ["limit", null],
+  ["currency", new Set(["usd"])],
+  ["token", new Set(["base", "quote"])],
+  ["include_24hr_change", new Set(["true", "false"])],
 ]);
+
+function paramOk(key, value) {
+  if (!ALLOWED_PARAMS.has(key)) return false;
+  const allowed = ALLOWED_PARAMS.get(key);
+  if (allowed) return allowed.has(value);
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 100;
+}
+
+// Best-effort per-IP rate limit (per isolate): 90 requests/minute.
+// Edge cache hits count too, so a single client cannot hammer the Worker.
+const RATE_LIMIT = 90;
+const rateBuckets = new Map();
+function rateLimited(ip) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || now - bucket.start >= 60_000) {
+    rateBuckets.set(ip, { start: now, count: 1 });
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > RATE_LIMIT;
+}
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -96,6 +131,10 @@ export default {
       return json({ error: "method_not_allowed", message: "Only GET is proxied." }, 405);
     }
 
+    if (rateLimited(request.headers.get("cf-connecting-ip") || "unknown")) {
+      return json({ error: "rate_limited", message: "Too many requests. Slow down." }, 429);
+    }
+
     const route = ROUTES.find((r) => r.pattern.test(url.pathname));
     if (!route) {
       return json(
@@ -119,7 +158,7 @@ export default {
     // Rebuild the query string from the allowlist only.
     const params = new URLSearchParams();
     for (const [key, value] of url.searchParams) {
-      if (ALLOWED_PARAMS.has(key)) params.set(key, value);
+      if (paramOk(key, value)) params.set(key, value);
     }
     const qs = params.toString();
     const upstreamUrl = `${upstream.origin}${url.pathname}${qs ? `?${qs}` : ""}`;

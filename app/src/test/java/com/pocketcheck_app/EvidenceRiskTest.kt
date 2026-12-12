@@ -27,10 +27,10 @@ class EvidenceRiskTest {
 
     @Test fun missingDataIsUnknownNotRiskOrPassed() {
         val result = scoreToken(unknownReport())
-        assertEquals(50, result.score)
+        assertEquals(39, result.score) // 50 -5 honeypot unknown -3 dev unknown -3 extensions unknown
         assertTrue(result.evidence.isNotEmpty())
         assertTrue(result.evidence.all { it.status == EvidenceStatus.UNKNOWN })
-        assertTrue(result.evidence.all { it.source.startsWith("CoinGecko") })
+        assertTrue(result.evidence.all { it.source.startsWith("CoinGecko") || it.source.startsWith("Solana") })
     }
 
     @Test fun knownRiskAndPassedChecksKeepTheirStatuses() {

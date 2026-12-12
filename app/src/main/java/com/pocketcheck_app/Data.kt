@@ -137,6 +137,7 @@ object Api {
         val fdv = selected?.fdvUsd
         val mcap = selected?.marketCapUsd
 
+        val extensions = mintExtensions(address)
         val holders = info.optJSONObject("holders")
         val dist = holders?.optJSONObject("distribution_percentage")
         return TokenReport(
@@ -160,7 +161,87 @@ object Api {
             poolsFetchFailed = poolsFetchFailed,
             poolIsQuote = selected != null && !selected.isBase,
             checkedAtEpochMs = System.currentTimeMillis(),
+            tokenExtensions = extensions,
         )
+    }
+
+
+    private suspend fun rpc(url: String, body: String): JSONObject = withContext(Dispatchers.IO) {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true
+            connectTimeout = 15000; readTimeout = 20000
+            setRequestProperty("Content-Type", "application/json")
+        }
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.readText().orEmpty()
+        if (code !in 200..299) throw ApiException(code, text.take(200))
+        JSONObject(text)
+    }
+
+    // Token-2022 extension check via mainnet RPC getAccountInfo (jsonParsed).
+    // Returns extension names; empty list = classic SPL token / no extensions.
+    // Null = could not verify (never treated as safe).
+    suspend fun mintExtensions(address: String): List<String>? = try {
+        val root = rpc(
+            "https://api.mainnet-beta.solana.com",
+            """{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["$address",{"encoding":"jsonParsed"}]}""",
+        )
+        val value = root.optJSONObject("result")?.optJSONObject("value")
+        if (value == null) null else {
+            val info = value.optJSONObject("data")?.optJSONObject("parsed")?.optJSONObject("info")
+            val exts = info?.optJSONArray("extensions")
+            if (exts == null) emptyList()
+            else (0 until exts.length()).mapNotNull { exts.optJSONObject(it)?.optString("extension")?.takeIf { n -> n.isNotBlank() } }
+        }
+    } catch (e: Exception) { null }
+
+    // Wallet token holdings on devnet (the cluster PocketCheck connects to).
+    // Null = RPC failed; empty = genuinely no token accounts found.
+    suspend fun walletHoldings(owner: String): List<Holding>? {
+        val programs = listOf(
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        )
+        val out = mutableListOf<Holding>()
+        var anyOk = false
+        for (program in programs) {
+            try {
+                val root = rpc(
+                    "https://api.devnet.solana.com",
+                    """{"jsonrpc":"2.0","id":1,"method":"getTokenAccountsByOwner","params":["$owner",{"programId":"$program"},{"encoding":"jsonParsed"}]}""",
+                )
+                val arr = root.optJSONObject("result")?.optJSONArray("value") ?: continue
+                anyOk = true
+                for (i in 0 until arr.length()) {
+                    val info = arr.optJSONObject(i)?.optJSONObject("account")
+                        ?.optJSONObject("data")?.optJSONObject("parsed")?.optJSONObject("info") ?: continue
+                    val mint = info.optString("mint")
+                    val amount = info.optJSONObject("tokenAmount")?.optDouble("uiAmount", 0.0) ?: 0.0
+                    if (mint.isNotBlank() && amount > 0) out += Holding(mint, amount)
+                }
+            } catch (e: Exception) { /* try next program */ }
+        }
+        return if (anyOk) out.sortedByDescending { it.amount } else null
+    }
+
+    // 24h hourly closes for the mini chart, via the proxy (key stays server-side)
+    // with GeckoTerminal fallback. Empty list = unavailable, chart stays hidden.
+    suspend fun poolOhlcvCloses(poolAddress: String): List<Double> {
+        if (poolAddress.isBlank()) return emptyList()
+        val proxy = BuildConfig.PROXY_BASE_URL.trimEnd('/')
+        val path = "/onchain/networks/solana/pools/$poolAddress/ohlcv/hour?aggregate=1&limit=24"
+        val primary = if (proxy.isNotEmpty()) proxy + path else "$GT/networks/solana/pools/$poolAddress/ohlcv/hour?aggregate=1&limit=24"
+        val fallback = if (proxy.isNotEmpty()) "$GT/networks/solana/pools/$poolAddress/ohlcv/hour?aggregate=1&limit=24" else null
+        return try {
+            val list = getWithFallback(primary, fallback)
+                .optJSONObject("data")?.optJSONObject("attributes")?.optJSONArray("ohlcv_list")
+                ?: return emptyList()
+            (0 until list.length()).mapNotNull { i ->
+                list.optJSONArray(i)?.optDouble(4)?.takeIf { it.isFinite() && it > 0 }
+            }.reversed()
+        } catch (e: Exception) { emptyList() }
     }
 
     suspend fun solBalance(address: String): Double? = withContext(Dispatchers.IO) {
@@ -228,6 +309,8 @@ internal fun selectPoolCandidate(candidates: List<PoolCandidate>): PoolCandidate
         ?: pool.maxByOrNull { it.pool.volume24h ?: 0.0 }
 }
 
+data class Holding(val mint: String, val amount: Double)
+
 data class TokenReport(
     val address: String,
     val name: String,
@@ -248,6 +331,7 @@ data class TokenReport(
     val poolsFetchFailed: Boolean = false,
     val poolIsQuote: Boolean = false,
     val checkedAtEpochMs: Long = System.currentTimeMillis(),
+    val tokenExtensions: List<String>? = null,
 )
 
 enum class EvidenceStatus { NORMAL, RISK, UNKNOWN }
@@ -313,11 +397,11 @@ fun scoreToken(r: TokenReport): RiskResult {
         r.isHoneypot.equals("no", true) ->
             add(0, EvidenceStatus.NORMAL, "Honeypot check", "Not flagged", "CoinGecko did not flag this token as a honeypot.", tokenInfo)
         else ->
-            add(0, EvidenceStatus.UNKNOWN, "Honeypot check", "Unavailable", "CoinGecko did not return a honeypot result.", tokenInfo)
+            add(-5, EvidenceStatus.UNKNOWN, "Honeypot check", "Unavailable", "CoinGecko did not return a honeypot result, so this is scored cautiously, not as safe.", tokenInfo)
     }
 
     if (r.devHoldingPct == null) {
-        add(0, EvidenceStatus.UNKNOWN, "Developer holding", "Unavailable", "CoinGecko did not return the developer holding percentage.", tokenInfo)
+        add(-3, EvidenceStatus.UNKNOWN, "Developer holding", "Unavailable", "CoinGecko did not return the developer holding percentage, so this is scored cautiously, not as safe.", tokenInfo)
     } else {
         val value = r.devHoldingPct
         when {
@@ -349,6 +433,26 @@ fun scoreToken(r: TokenReport): RiskResult {
             value < 500 -> add(-8, EvidenceStatus.RISK, "Holder count", fmtCount(value), "Fewer than 500 holders were reported.", tokenInfo)
             else -> add(0, EvidenceStatus.NORMAL, "Holder count", fmtCount(value), "Holder count is above PocketCheck's 500-holder warning threshold.", tokenInfo)
         }
+    }
+
+
+    val dangerousExt = mapOf(
+        "permanentDelegate" to "A permanent delegate can move tokens out of holder wallets without approval.",
+        "nonTransferable" to "Tokens cannot be transferred after purchase.",
+        "transferFeeConfig" to "A transfer fee can take part (potentially all) of every transfer.",
+        "transferHook" to "A transfer hook program runs on every transfer and can block or tax transfers.",
+        "defaultAccountState" to "New token accounts may start frozen.",
+    )
+    val foundDangerous = r.tokenExtensions?.filter { it in dangerousExt } ?: emptyList()
+    when {
+        r.tokenExtensions == null ->
+            add(-3, EvidenceStatus.UNKNOWN, "Token-2022 extensions", "Unavailable", "Solana mainnet RPC did not confirm this mint's extensions, so this is scored cautiously, not as safe.", "Solana mainnet RPC")
+        foundDangerous.isNotEmpty() ->
+            add(-25, EvidenceStatus.RISK, "Token-2022 extensions", foundDangerous.joinToString(", "), foundDangerous.joinToString(" ") { dangerousExt[it] ?: it }, "Solana mainnet RPC")
+        r.tokenExtensions.isEmpty() ->
+            add(0, EvidenceStatus.NORMAL, "Token-2022 extensions", "None", "No Token-2022 extensions were found on this mint.", "Solana mainnet RPC")
+        else ->
+            add(0, EvidenceStatus.NORMAL, "Token-2022 extensions", r.tokenExtensions.joinToString(", "), "Extensions present, none of the high-risk ones PocketCheck checks for.", "Solana mainnet RPC")
     }
 
     val pool = r.topPool
@@ -429,12 +533,30 @@ fun scoreToken(r: TokenReport): RiskResult {
     val criticalUnknown = evidence.count { it.status == EvidenceStatus.UNKNOWN && it.title in criticalTitles }
     val unknownCount = evidence.count { it.status == EvidenceStatus.UNKNOWN }
     if (unknownCount >= 6) score = minOf(score, 60)
-    if (criticalUnknown >= 4) score = minOf(score, 60)
-    if (r.isHoneypot.equals("yes", true)) score = minOf(score, 39)
+    if (criticalUnknown >= 3) score = minOf(score, 60)
     if (r.topPool == null && r.poolsFetchFailed) score = minOf(score, 60)
     if (r.topPool == null && !r.poolsFetchFailed) score = minOf(score, 54)
+    // Zero / near-zero liquidity can never look safe, however good the rest is.
+    val reserve = r.topPool?.reserveUsd
+    if (r.topPool != null) {
+        score = when {
+            reserve == null -> minOf(score, 60)
+            reserve <= 0.0 -> minOf(score, 29)
+            reserve < 1_000.0 -> minOf(score, 39)
+            reserve < 10_000.0 -> minOf(score, 54)
+            else -> score
+        }
+    }
+    // Dangerous Token-2022 extensions cap hard; delegate/non-transferable worst.
+    if (foundDangerous.any { it == "permanentDelegate" || it == "nonTransferable" }) score = minOf(score, 29)
+    else if (foundDangerous.isNotEmpty()) score = minOf(score, 44)
+    // Honeypot caps into High risk and is never masked by missing data.
+    if (r.isHoneypot.equals("yes", true)) score = minOf(score, 29)
     val verdict = when {
-        criticalUnknown >= 4 -> "Insufficient data — cannot reliably assess yet. Score is based only on known data."
+        r.isHoneypot.equals("yes", true) -> "High risk — flagged as a possible honeypot. Walk away."
+        foundDangerous.any { it == "permanentDelegate" || it == "nonTransferable" } ->
+            "High risk — dangerous Token-2022 extension found. Walk away unless you fully understand it."
+        criticalUnknown >= 3 -> "Insufficient data — cannot reliably assess yet. Score is based only on known data."
         unknownCount >= 6 -> "Insufficient data — too many checks are unknown. Score is capped and based only on known data."
         score >= 75 -> "Looks solid — still do your own research"
         score >= 55 -> "Review advised — check the warnings below"

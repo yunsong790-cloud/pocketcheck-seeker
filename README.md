@@ -19,7 +19,7 @@ Built for the Superteam Earn **Long Tail Seeker** track.
 |---|---|---|---|
 | ![USDC evidence](docs/screenshots/final-usdc-evidence.jpg) | ![Small-token unknowns](docs/screenshots/final-small-token-unknown.jpg) | ![Wallet signature](docs/screenshots/final-wallet-signature.jpg) | ![Launcher icon](docs/screenshots/final-launcher-icon.png) |
 
-_Real Android device captures from the final v1.1.7 validation flow. Market values change over time._
+_Real Android device captures from the v1.1.7 validation flow (v1.1.8 pending device validation). Market values change over time._
 
 <!-- Example once captured:
 ![Risk verdict](docs/screenshots/01-risk-verdict.png)
@@ -28,14 +28,14 @@ _Real Android device captures from the final v1.1.7 validation flow. Market valu
 
 ## Download
 
-- **APK:** `pocketcheck.apk` — version **1.1.7**, release build,
+- **APK:** `pocketcheck.apk` — version **1.1.8**, release build,
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.7/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.7).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.8/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.8 — release pending publication).
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (real Android device recording, under 3 minutes):**
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.7/demo-v117.mp4
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.8/demo-v118.mp4
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
@@ -51,9 +51,12 @@ _Real Android device captures from the final v1.1.7 validation flow. Market valu
     4. **Holder concentration** — share held by the largest wallets.
     5. **Sell pressure** — recent buy vs. sell transaction balance.
     6. **GT Score** — GeckoTerminal's composite token score, when available.
-- **Trending pools** — what's hot on Solana right now (GeckoTerminal trending pools), tap any pool to run a risk check on its token.
+- **Trending pools** — what's hot on Solana right now (GeckoTerminal trending pools) with a risk-score badge on the top pools, tap any pool to run a risk check on its token.
+- **Share-to-check** — share a token address from any app (or open a `solana:` link) and PocketCheck runs the check immediately.
+- **Token-2022 extension check** — mainnet RPC `getAccountInfo` flags dangerous extensions (permanent delegate, non-transferable, transfer fee/hook) and caps the score.
+- **24h mini chart + shareable result card** — hourly CoinGecko OHLCV sparkline on the report, and one-tap sharing of the verdict as an image + text.
 - **Watchlist + price-move alerts** — star a token; PocketCheck stores it locally and posts a local notification when the price moves past your threshold. No account, no server-side tracking.
-- **Seeker Connect wallet** — connect your Seeker wallet, sign a message and see the signature returned by your wallet, and see your SOL balance. PocketCheck never holds keys and never asks you to sign a transaction.
+- **Seeker Connect wallet** — connect your Seeker wallet, sign a message and see the signature returned by your wallet, see your Devnet SOL balance, and run a **holdings health check** that scores each token in the wallet. PocketCheck never holds keys and never asks you to sign a transaction.
 
 ### How the risk score works
 
@@ -169,7 +172,7 @@ proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev/api/v3
 
 The `/api/v3` suffix is required: the app appends `/onchain/...` paths and
 the proxy allowlist expects the full `/api/v3/onchain/...` form. The shipped
-v1.1.7 APK was built against the project's public proxy
+v1.1.8 APK was built against the project's public proxy
 `https://pocketcheck-proxy.yunsong790.workers.dev/api/v3` (public URL, safe
 to share; the CoinGecko key stays in the Worker's secret store).
 

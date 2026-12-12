@@ -1,13 +1,15 @@
-# Verification record (v1.1.7)
+# Verification record (v1.1.8)
 
-Verified on a real Android device:
-- SOL check selects SOL / USDC Orca pool; evidence groups render.
-- USDC check: 66/100 Review advised, 3 risk, 7 passed, 3 unknown (2026-12-12).
-- Small token with incomplete data: unknown checks shown, not treated as safe.
-- Fake Wallet connection and message signing; Devnet balance labelled as test network.
-- Offline error message and repeated queries (v1.1.0, unchanged paths).
-- Launcher adaptive icon complete, not clipped.
+v1.1.8 device verification: PENDING (not yet installed on a real device).
 
-Unit tests: 28 tests passed in the v1.1.7 Kaggle build.
+Verified on a real Android device in earlier versions (unchanged paths):
+- USDC check with evidence groups; small-token unknowns shown, not treated as safe.
+- Fake Wallet connection, identity verification and message signing; Devnet balance labelled.
+- Camera QR scan and gallery QR import.
+- Launcher adaptive icon complete, not clipped (v1.1.6/v1.1.7 artwork).
 
-Not verified: physical Seeker Seed Vault, camera QR scan against a second screen, notification tap, Fake Wallet authorization-page identity verification (cause unknown).
+Unit tests: 34 passed, 0 failed in the v1.1.8 Kaggle build (v40).
+New v1.1.8 cap counterexamples are covered in V118CapsTest.
+
+Not verified: v1.1.8 real-device run (share-to-check, holdings, badges, chart, share card, new icon),
+physical Seeker Seed Vault, notification tap.
