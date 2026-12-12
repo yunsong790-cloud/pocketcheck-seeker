@@ -483,9 +483,10 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
     var inputHint by remember { mutableStateOf<String?>(null) }
     var watched by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var notifDenied by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { granted -> notifDenied = !granted }
 
     fun check(raw: String) {
         if (raw.isBlank()) {
@@ -508,9 +509,9 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
                 report = Api.tokenReport(address)
             } catch (e: Api.ApiException) {
                 error = when (e.code) {
-                    404 -> "CoinGecko has no data for this token yet. Brand-new tokens are the riskiest kind."
-                    429 -> "Rate limited by the data API. Wait a minute and retry."
-                    else -> "Data request failed (HTTP ${e.code})."
+                    404 -> "CoinGecko has no data for this token yet. Check the address or retry later."
+                    429 -> "Data service is rate limited. Wait a minute and retry."
+                    else -> "Data request failed (HTTP ${e.code}). Please retry."
                 }
             } catch (e: Exception) {
                 error = "Couldn't reach CoinGecko. Check your connection and retry."
@@ -643,6 +644,16 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                if (notifDenied) {
+                    Text(
+                        "Notifications are off, so alerts will not arrive. You can enable them in system settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MintWarning,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(
                     "Checked about every 30 min. Alerts for ≥10% price moves or a ≥15-point score drop.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1049,7 +1060,7 @@ fun WalletScreen(
     ) {
         Text("Wallet", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Verify ownership with your Seeker wallet.",
+            "Connect your Seeker wallet and sign a message.",
             style = MaterialTheme.typography.bodyMedium,
             color = MintTextMuted,
         )
@@ -1071,7 +1082,7 @@ fun WalletScreen(
             textAlign = TextAlign.Center,
         )
         Text(
-            "Sign a message to verify wallet ownership.",
+            "Sign a message; PocketCheck shows the signature your wallet returns.",
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MintTextMuted,
@@ -1093,7 +1104,7 @@ fun WalletScreen(
                     Text("Connected: ${state.address.take(4)}…${state.address.takeLast(4)}", style = MaterialTheme.typography.titleSmall)
                     balance?.let { b ->
                         Text(
-                            "Devnet balance: ${"%.4f".format(b)} SOL" +
+                            "Devnet (test network) balance: ${"%.4f".format(b)} SOL" +
                                 (solPrice?.let { " ≈ ${fmtUsd(b * it)}" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MintTextSecondary,

@@ -2,7 +2,9 @@ package com.pocketcheck_app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
@@ -86,6 +88,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
         val updated = items.map { item ->
             try {
                 val report = Api.tokenReport(item.address)
+                if (report.poolsFetchFailed) return@map item
                 val risk = scoreToken(report)
                 val oldPrice = item.lastPrice
                 val newPrice = report.priceUsd
@@ -121,7 +124,15 @@ class WatchWorker(context: Context, params: WorkerParameters) :
             NotificationManager.IMPORTANCE_DEFAULT
         )
         manager.createNotificationChannel(channel)
+        val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            applicationContext, 0, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(applicationContext, "pocketcheck_alerts")
+            .setContentIntent(pending)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(title)
             .setContentText(text)

@@ -54,10 +54,10 @@ pace, no rushing.
 
 ### 2:00–2:30 — Seeker Connect wallet
 
-**On screen:** Wallet tab → Connect → wallet approval sheet → connected address + SOL balance → Sign message → wallet prompt → "Signature verified".
+**On screen:** Wallet tab → Connect → wallet approval sheet → connected address + SOL balance → Sign message → wallet prompt → "signature returned by the wallet".
 
 **Say:**
-> "And it's built for Seeker. Connect with Seeker Connect, prove the wallet is yours by signing a message — no transaction, no funds move — and see your SOL balance with its dollar value. Keys never leave the wallet."
+> "And it's built for Seeker. Connect with Seeker Connect, sign a message and show the signature your wallet returns — no transaction, no funds move — and see your SOL balance with its dollar value. Keys never leave the wallet."
 
 ### 2:30–2:50 — How it works + close
 

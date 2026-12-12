@@ -99,8 +99,9 @@ object Api {
                 val quote = rel.getJSONObject("quote_token").getJSONObject("data")
                     .optString("id").removePrefix("solana_")
                 if (base != address && quote != address) continue
-                val reserve = a.optString("reserve_in_usd").toDoubleOrNull() ?: 0.0
+                val reserve = a.optString("reserve_in_usd").toDoubleOrNull()
                 candidates += PoolCandidate(
+                    isBase = base == address,
                     pool = Pool(
                         name = a.optString("name").replace("\n", " ").trim(),
                         address = a.optString("address"),
@@ -118,8 +119,8 @@ object Api {
                     priceUsd = if (base == address)
                         a.optString("base_token_price_usd").toDoubleOrNull()
                     else a.optString("quote_token_price_usd").toDoubleOrNull(),
-                    fdvUsd = a.optString("fdv_usd").toDoubleOrNull(),
-                    marketCapUsd = a.optString("market_cap_usd").toDoubleOrNull(),
+                    fdvUsd = if (base == address) a.optString("fdv_usd").toDoubleOrNull() else null,
+                    marketCapUsd = if (base == address) a.optString("market_cap_usd").toDoubleOrNull() else null,
                 )
             }
         }
@@ -150,6 +151,7 @@ object Api {
             marketCapUsd = mcap,
             topPool = best,
             poolsFetchFailed = poolsFetchFailed,
+            poolIsQuote = selected != null && !selected.isBase,
             checkedAtEpochMs = System.currentTimeMillis(),
         )
     }
@@ -192,6 +194,7 @@ data class Pool(
 }
 
 internal data class PoolCandidate(
+    val isBase: Boolean = true,
     val pool: Pool,
     val priceUsd: Double?,
     val fdvUsd: Double?,
@@ -207,13 +210,15 @@ internal data class PoolCandidate(
 // most actual trading volume instead of the largest reported reserve.
 internal fun selectPoolCandidate(candidates: List<PoolCandidate>): PoolCandidate? {
     if (candidates.isEmpty()) return null
-    val plausible = candidates.filter { candidate ->
+    val baseCandidates = candidates.filter { it.isBase }
+    val pool = if (baseCandidates.isNotEmpty()) baseCandidates else candidates
+    val plausible = pool.filter { candidate ->
         val reserve = candidate.pool.reserveUsd ?: 0.0
         val volume = candidate.pool.volume24h ?: 0.0
         reserve > 0.0 && volume > 0.0 && reserve / volume <= 100.0
     }
     return plausible.maxByOrNull { it.pool.reserveUsd ?: 0.0 }
-        ?: candidates.maxByOrNull { it.pool.volume24h ?: 0.0 }
+        ?: pool.maxByOrNull { it.pool.volume24h ?: 0.0 }
 }
 
 data class TokenReport(
@@ -234,6 +239,7 @@ data class TokenReport(
     val marketCapUsd: Double?,
     val topPool: Pool?,
     val poolsFetchFailed: Boolean = false,
+    val poolIsQuote: Boolean = false,
     val checkedAtEpochMs: Long = System.currentTimeMillis(),
 )
 
@@ -395,8 +401,8 @@ fun scoreToken(r: TokenReport): RiskResult {
         }
 
         val fdv = r.fdvUsd
-        if (fdv == null || liq == null || liq <= 0) {
-            add(0, EvidenceStatus.UNKNOWN, "Solana FDV vs liquidity", "Unavailable", "FDV or selected-pool liquidity was missing, so this ratio could not be checked.", poolData)
+        if (r.poolIsQuote || fdv == null || liq == null || liq <= 0) {
+            add(0, EvidenceStatus.UNKNOWN, "Solana FDV vs liquidity", "Unavailable", "FDV and selected-pool liquidity scopes do not match, or one was missing, so this ratio could not be checked.", poolData)
         } else {
             val ratio = fdv / liq
             when {
@@ -408,7 +414,13 @@ fun scoreToken(r: TokenReport): RiskResult {
     }
 
     score = score.coerceIn(0, 100)
+    val criticalTitles = setOf("Mint authority", "Freeze authority", "Honeypot check", "Developer holding", "Top 10 holders")
+    val criticalUnknown = evidence.count { it.status == EvidenceStatus.UNKNOWN && it.title in criticalTitles }
+    val unknownCount = evidence.count { it.status == EvidenceStatus.UNKNOWN }
+    if (unknownCount >= 6) score = minOf(score, 60)
     val verdict = when {
+        criticalUnknown >= 4 -> "Insufficient data — cannot reliably assess yet. Score is based only on known data."
+        unknownCount >= 6 -> "Insufficient data — too many checks are unknown. Score is capped and based only on known data."
         score >= 75 -> "Looks solid — still do your own research"
         score >= 55 -> "Review advised — check the warnings below"
         score >= 35 -> "Risky — small size only, if at all"
@@ -418,7 +430,7 @@ fun scoreToken(r: TokenReport): RiskResult {
 }
 
 internal fun marketScopeLine(priceUsd: Double?, marketCapUsd: Double?, fdvUsd: Double?): String = when {
-    marketCapUsd != null -> "${fmtUsd(priceUsd)}  ·  MCap ${fmtUsd(marketCapUsd)} (all chains)"
+    marketCapUsd != null -> "${fmtUsd(priceUsd)}  ·  MCap ${fmtUsd(marketCapUsd)} (reported)"
     fdvUsd != null -> "${fmtUsd(priceUsd)}  ·  Solana FDV ${fmtUsd(fdvUsd)}"
     else -> "${fmtUsd(priceUsd)}  ·  Market cap unavailable"
 }

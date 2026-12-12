@@ -16,7 +16,7 @@ Built for the Superteam Earn **Long Tail Seeker** track.
 |---|---|---|---|
 | ![USDC evidence](docs/screenshots/final-usdc-evidence.jpg) | ![Small-token unknowns](docs/screenshots/final-small-token-unknown.jpg) | ![Wallet signature](docs/screenshots/final-wallet-signature.jpg) | ![Launcher icon](docs/screenshots/final-launcher-icon.png) |
 
-_Real Android device captures from the final v1.1.1 validation flow. Market values change over time._
+_Real Android device captures from the final v1.1.3 validation flow. Market values change over time._
 
 <!-- Example once captured:
 ![Risk verdict](docs/screenshots/01-risk-verdict.png)
@@ -28,11 +28,11 @@ _Real Android device captures from the final v1.1.1 validation flow. Market valu
 - **APK:** `pocketcheck.apk` — version **1.1.1**, **32.9 MB**, release build,
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.1/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.1).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.3/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.3).
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (real Android device recording, under 3 minutes):**
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.1/demo-v111.mp4
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.3/demo-v113.mp4
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
@@ -50,7 +50,7 @@ _Real Android device captures from the final v1.1.1 validation flow. Market valu
     6. **GT Score** — GeckoTerminal's composite token score, when available.
 - **Trending pools** — what's hot on Solana right now (GeckoTerminal trending pools), tap any pool to run a risk check on its token.
 - **Watchlist + price-move alerts** — star a token; PocketCheck stores it locally and posts a local notification when the price moves past your threshold. No account, no server-side tracking.
-- **Seeker Connect wallet** — connect your Seeker wallet, prove ownership by signing a message, and see your SOL balance. PocketCheck never holds keys and never asks you to sign a transaction.
+- **Seeker Connect wallet** — connect your Seeker wallet, sign a message and see the signature returned by your wallet, and see your SOL balance. PocketCheck never holds keys and never asks you to sign a transaction.
 
 ### How the risk score works
 
@@ -110,7 +110,7 @@ Data attribution: **Market data by [CoinGecko](https://www.coingecko.com) / [Gec
 
 - Built on the **Solana Mobile Seeker Connect** template stack: Kotlin + Jetpack Compose, `com.solanamobile:seeker-connect` and `seeker-connect-compose` (0.2.0).
 - **Wallet connection** uses Seeker Connect (Mobile Wallet Adapter under the hood) — the user approves the connection in their wallet; PocketCheck only receives the public address.
-- **Sign-message** proves wallet ownership without moving funds: the app asks the wallet to sign a human-readable message and displays the returned signature.
+- **Sign-message** asks the wallet to sign a human-readable message and displays the signature returned by the wallet. The app does not independently verify the signature.
 - **SOL balance** is read via Solana RPC for the connected address and displayed with its USD value.
 - **App identity** is served from `https://pocketcheck-app.yunsong790.workers.dev`, including `favicon.ico` and `/.well-known/assetlinks.json` for wallet verification of the Android package and signing certificate.
 - Designed phone-first for Seeker: camera and saved-image QR scanning for token addresses, one-thumb verdict screen, local notifications for watchlist alerts. No seed phrase ever touches the app; keys stay in the wallet / Seed Vault.
@@ -166,7 +166,7 @@ proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev/api/v3
 
 The `/api/v3` suffix is required: the app appends `/onchain/...` paths and
 the proxy allowlist expects the full `/api/v3/onchain/...` form. The shipped
-v1.1.1 APK was built against the project's public proxy
+v1.1.3 APK was built against the project's public proxy
 `https://pocketcheck-proxy.yunsong790.workers.dev/api/v3` (public URL, safe
 to share; the CoinGecko key stays in the Worker's secret store).
 
