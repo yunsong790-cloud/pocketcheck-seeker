@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -40,7 +42,7 @@ android {
     defaultConfig {
         // Optional CoinGecko proxy base URL (see proxy/). Empty = keyless public APIs.
         // Set in local.properties as proxy.base.url=https://... — never put an API key here.
-        val localProps = java.util.Properties().apply {
+        val localProps = Properties().apply {
             val f = rootProject.file("local.properties")
             if (f.exists()) f.inputStream().use { load(it) }
         }
