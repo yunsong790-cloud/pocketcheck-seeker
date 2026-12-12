@@ -1,5 +1,8 @@
 # PocketCheck
 
+
+![PocketCheck cover](docs/cover.png)
+
 **Paste a Solana token. Get a plain-English risk verdict in seconds — before you ape.**
 
 PocketCheck is a native Android app built for the Solana Seeker phone. Someone drops a token address in a group chat, you scan the QR, choose a saved QR screenshot, or paste the mint, and PocketCheck answers the only question that matters first: *what could go wrong here?* It combines CoinGecko / GeckoTerminal market data with on-chain checks and turns them into one 0–100 safety score plus a short, human explanation — no charts to decode, no jargon wall.
@@ -16,7 +19,7 @@ Built for the Superteam Earn **Long Tail Seeker** track.
 |---|---|---|---|
 | ![USDC evidence](docs/screenshots/final-usdc-evidence.jpg) | ![Small-token unknowns](docs/screenshots/final-small-token-unknown.jpg) | ![Wallet signature](docs/screenshots/final-wallet-signature.jpg) | ![Launcher icon](docs/screenshots/final-launcher-icon.png) |
 
-_Real Android device captures from the final v1.1.4 validation flow. Market values change over time._
+_Real Android device captures from the final v1.1.5 validation flow. Market values change over time._
 
 <!-- Example once captured:
 ![Risk verdict](docs/screenshots/01-risk-verdict.png)
@@ -25,14 +28,14 @@ _Real Android device captures from the final v1.1.4 validation flow. Market valu
 
 ## Download
 
-- **APK:** `pocketcheck.apk` — version **1.1.4**, release build,
+- **APK:** `pocketcheck.apk` — version **1.1.5**, release build,
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.4/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.4).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.5/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.5).
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (real Android device recording, under 3 minutes):**
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.4/demo-v114.mp4
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.5/demo-v115.mp4
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
@@ -166,7 +169,7 @@ proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev/api/v3
 
 The `/api/v3` suffix is required: the app appends `/onchain/...` paths and
 the proxy allowlist expects the full `/api/v3/onchain/...` form. The shipped
-v1.1.4 APK was built against the project's public proxy
+v1.1.5 APK was built against the project's public proxy
 `https://pocketcheck-proxy.yunsong790.workers.dev/api/v3` (public URL, safe
 to share; the CoinGecko key stays in the Worker's secret store).
 

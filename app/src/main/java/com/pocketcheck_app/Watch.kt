@@ -130,7 +130,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
             putExtra("token_address", address)
         }
         val pending = PendingIntent.getActivity(
-            applicationContext, 0, openIntent,
+            applicationContext, address.hashCode(), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(applicationContext, "pocketcheck_alerts")
