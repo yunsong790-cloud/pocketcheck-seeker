@@ -8,7 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,18 +22,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,23 +56,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pocketcheck_app.ui.theme.MintBorder
+import com.pocketcheck_app.ui.theme.MintHeroEnd
+import com.pocketcheck_app.ui.theme.MintHeroStart
+import com.pocketcheck_app.ui.theme.MintNegative
+import com.pocketcheck_app.ui.theme.MintPositive
+import com.pocketcheck_app.ui.theme.MintPrimary
+import com.pocketcheck_app.ui.theme.MintPrimaryContainer
+import com.pocketcheck_app.ui.theme.MintSecondary
+import com.pocketcheck_app.ui.theme.MintSurface
+import com.pocketcheck_app.ui.theme.MintSurfaceHigh
+import com.pocketcheck_app.ui.theme.MintTextMuted
+import com.pocketcheck_app.ui.theme.MintTextSecondary
+import com.pocketcheck_app.ui.theme.MintWarning
+import com.pocketcheck_app.ui.theme.MintWarningContainer
 import com.pocketcheck_app.ui.theme.PocketcheckAppTheme
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 import kotlinx.coroutines.launch
-
-private val Green = Color(0xFF14F195)
-private val Purple = Color(0xFF9945FF)
-private val Red = Color(0xFFFF5C5C)
-private val Amber = Color(0xFFFFB020)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,13 +99,12 @@ class MainActivity : ComponentActivity() {
             PocketcheckAppTheme {
                 val viewModel: MainViewModel = viewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PocketCheckApp(
                         wallet = state,
                         onConnect = { viewModel.connect(this) },
                         onSign = { msg -> viewModel.signMessage(this, msg) },
                         onDisconnect = { viewModel.disconnect() },
-                        modifier = Modifier.padding(innerPadding),
                     )
                 }
                 SeekerConnectDialogs(viewModel.dialogs)
@@ -94,7 +121,6 @@ fun PocketCheckApp(
     onConnect: () -> Unit,
     onSign: (String) -> Unit,
     onDisconnect: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var checkAddress by remember { mutableStateOf<String?>(null) }
@@ -112,59 +138,111 @@ fun PocketCheckApp(
         return
     }
 
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("PocketCheck", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Scan before you buy. Data by CoinGecko.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Box(Modifier.weight(1f)) {
-            when (tab) {
-                Tab.HOME -> HomeScreen(
-                    onPoolClick = { addr -> checkAddress = addr; tab = Tab.CHECK },
-                    onScan = { scanning = true },
-                    onPaste = { tab = Tab.CHECK },
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar(containerColor = MintSurface, tonalElevation = 0.dp) {
+                val itemColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MintPrimary,
+                    selectedTextColor = MintPrimary,
+                    indicatorColor = MintPrimaryContainer,
+                    unselectedIconColor = MintTextMuted,
+                    unselectedTextColor = MintTextMuted,
                 )
-                Tab.CHECK -> CheckScreen(
-                    initialAddress = checkAddress,
-                    onScan = { scanning = true },
+                NavigationBarItem(
+                    selected = tab == Tab.HOME, onClick = { tab = Tab.HOME }, colors = itemColors,
+                    icon = { Icon(painterResource(R.drawable.ic_trending), contentDescription = "Trending") },
+                    label = { Text("Trending") },
                 )
-                Tab.WATCH -> WatchScreen(
-                    onOpen = { addr -> checkAddress = addr; tab = Tab.CHECK }
+                NavigationBarItem(
+                    selected = tab == Tab.CHECK, onClick = { tab = Tab.CHECK }, colors = itemColors,
+                    icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = "Check") },
+                    label = { Text("Check") },
                 )
-                Tab.WALLET -> WalletScreen(wallet, onConnect, onSign, onDisconnect)
+                NavigationBarItem(
+                    selected = tab == Tab.WATCH, onClick = { tab = Tab.WATCH }, colors = itemColors,
+                    icon = { Icon(painterResource(R.drawable.ic_star), contentDescription = "Watch") },
+                    label = { Text("Watch") },
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.WALLET, onClick = { tab = Tab.WALLET }, colors = itemColors,
+                    icon = { Icon(painterResource(R.drawable.ic_wallet), contentDescription = "Wallet") },
+                    label = { Text("Wallet") },
+                )
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            TabButton("Trending", tab == Tab.HOME, Modifier.weight(1f)) { tab = Tab.HOME }
-            TabButton("Check", tab == Tab.CHECK, Modifier.weight(1f)) { tab = Tab.CHECK }
-            TabButton("Watch", tab == Tab.WATCH, Modifier.weight(1f)) { tab = Tab.WATCH }
-            TabButton("Wallet", tab == Tab.WALLET, Modifier.weight(1f)) { tab = Tab.WALLET }
+    ) { innerPadding ->
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            PocketHeader()
+            Box(Modifier.weight(1f)) {
+                when (tab) {
+                    Tab.HOME -> HomeScreen(
+                        onPoolClick = { addr -> checkAddress = addr; tab = Tab.CHECK },
+                        onScan = { scanning = true },
+                        onPaste = { tab = Tab.CHECK },
+                    )
+                    Tab.CHECK -> CheckScreen(
+                        initialAddress = checkAddress,
+                        onScan = { scanning = true },
+                    )
+                    Tab.WATCH -> WatchScreen(
+                        onOpen = { addr -> checkAddress = addr; tab = Tab.CHECK },
+                        onCheckTab = { tab = Tab.CHECK },
+                    )
+                    Tab.WALLET -> WalletScreen(wallet, onConnect, onSign, onDisconnect)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun TabButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val content: @Composable () -> Unit = {
-        Text(label, maxLines = 1, softWrap = false, fontSize = 13.sp)
+private fun PocketHeader() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MintPrimaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_shield), contentDescription = null,
+                tint = MintPrimary, modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("PocketCheck", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Scan before you buy.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MintTextMuted,
+            )
+        }
     }
-    if (selected) Button(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+}
+
+@Composable
+private fun PocketCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MintSurface,
+    content: @Composable () -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth().border(1.dp, MintBorder, RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) { content() }
-    else OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-    ) { content() }
+}
+
+private fun fmtAgeCompact(days: Double?): String = when {
+    days == null -> "age unknown"
+    days < 1.0 / 24 -> "${(days * 24 * 60).toInt()}m old"
+    days < 1 -> "${(days * 24).toInt()}h old"
+    days < 365 -> "${days.toInt()}d old"
+    else -> "${"%.1f".format(days / 365)}y old"
 }
 
 @Composable
@@ -188,87 +266,161 @@ fun HomeScreen(onPoolClick: (String) -> Unit, onScan: () -> Unit, onPaste: () ->
     LaunchedEffect(Unit) { load() }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(MintHeroStart, MintHeroEnd)))
+                    .border(1.dp, MintBorder, RoundedCornerShape(24.dp))
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("About to ape a token from X or Telegram?", fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(20.dp)) {
+                    Text("Check before you buy.", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        "Scan its QR or paste the address. PocketCheck reads CoinGecko " +
-                            "liquidity, holder and authority data and gives a plain-language verdict.",
-                        style = MaterialTheme.typography.bodySmall
+                        "Scan a QR code or paste a Solana token address to check its risks.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MintTextSecondary,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onScan) { Text("Scan QR") }
-                        OutlinedButton(onClick = onPaste) { Text("Paste address") }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onScan,
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_qr), contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Scan QR")
+                        }
+                        OutlinedButton(
+                            onClick = onPaste,
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) { Text("Paste address") }
                     }
                 }
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Trending on Solana", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(
-                    solPrice?.let { "SOL ${fmtUsd(it)}" } ?: "",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Trending on Solana", style = MaterialTheme.typography.titleMedium)
+                solPrice?.let {
+                    Surface(shape = CircleShape, color = MintSurfaceHigh) {
+                        Text(
+                            "SOL ${fmtUsd(it)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MintTextSecondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
             }
             Text(
-                "Tap any pool to run a PocketCheck on its token.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "Tap a pool to check its token.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MintTextMuted,
             )
         }
         when {
             error != null -> item {
-                Column {
-                    Text(error!!, color = Red)
-                    Button(onClick = { load() }) { Text("Retry") }
-                }
-            }
-            pools == null -> item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-            else -> items(pools!!) { pool ->
-                Card(
-                    Modifier.fillMaxWidth().clickable { onPoolClick(pool.baseToken) },
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(pool.name, fontWeight = FontWeight.Bold)
-                            pool.change24h?.let {
-                                Text(fmtPct(it), color = if (it >= 0) Green else Red, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Text(
-                            "${fmtUsd(pool.priceUsd)} · Liq ${fmtUsd(pool.reserveUsd)} · Vol 24h ${fmtUsd(pool.volume24h)}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "${pool.dex} · pool ${pool.ageDays?.let { fmtAge(it) + " old" } ?: "age unknown"} · " +
-                                "${pool.buys1h} buys / ${pool.sells1h} sells (1h)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                PocketCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(error!!, color = MintNegative, style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = { load() }, shape = RoundedCornerShape(14.dp)) { Text("Retry") }
                     }
                 }
             }
+            pools == null -> item {
+                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = MintPrimary)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Loading trending pools…", color = MintTextMuted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            else -> items(pools!!) { pool -> PoolCard(pool) { onPoolClick(pool.baseToken) } }
         }
         item {
             Text(
                 "Market data by CoinGecko. Not financial advice.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 12.dp)
+                color = MintTextMuted,
+                modifier = Modifier.padding(vertical = 14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PoolCard(pool: Pool, onClick: () -> Unit) {
+    PocketCard(Modifier.clickable { onClick() }) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    pool.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                pool.change24h?.let { ch ->
+                    val c = if (ch >= 0) MintPositive else MintNegative
+                    Surface(shape = CircleShape, color = c.copy(alpha = 0.14f)) {
+                        Text(
+                            fmtPct(ch),
+                            color = c,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            Text(
+                fmtUsd(pool.priceUsd),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                color = MintTextSecondary,
+            )
+            HorizontalDivider(color = MintBorder)
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("Liquidity", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                    Text(
+                        fmtUsd(pool.reserveUsd),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("24h volume", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                    Text(
+                        fmtUsd(pool.volume24h),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Column {
+                    Text("Pool age", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                    Text(
+                        fmtAgeCompact(pool.ageDays).removeSuffix(" old"),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            Text(
+                "${pool.dex} · ${pool.buys1h} buys / ${pool.sells1h} sells · 1h",
+                style = MaterialTheme.typography.bodySmall,
+                color = MintTextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -304,7 +456,7 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
             } catch (e: Api.ApiException) {
                 error = when (e.code) {
                     404 -> "CoinGecko has no data for this token yet. Brand-new tokens are the riskiest kind."
-                    429 -> "Rate limited by the free data API. Wait a minute and retry."
+                    429 -> "Rate limited by the data API. Wait a minute and retry."
                     else -> "Data request failed (HTTP ${e.code})."
                 }
             } catch (e: Exception) {
@@ -320,67 +472,107 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                label = { Text("Token address") },
+                label = { Text("Solana token address") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MintSurface,
+                    focusedContainerColor = MintSurface,
+                    unfocusedBorderColor = MintBorder,
+                    focusedBorderColor = MintPrimary,
+                ),
             )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { check(input) }, enabled = !loading) { Text("Check token") }
-                OutlinedButton(onClick = onScan) { Text("Scan QR") }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { check(input) }, enabled = !loading,
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) { Text("Check token") }
+                OutlinedButton(
+                    onClick = onScan,
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_qr), contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan QR")
+                }
             }
+            Spacer(Modifier.height(14.dp))
             // One-tap examples so judges can verify the flow in seconds.
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { check("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") }) {
-                    Text("Try USDC")
-                }
-                TextButton(onClick = { check("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263") }) {
-                    Text("Try BONK")
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Try an example:", style = MaterialTheme.typography.bodyMedium, color = MintTextMuted)
+                ExampleChip("USDC") { check("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") }
+                ExampleChip("BONK") { check("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263") }
             }
         }
         if (loading) item {
-            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Text("Reading CoinGecko onchain data…")
+                    CircularProgressIndicator(color = MintPrimary)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Reading CoinGecko onchain data…", color = MintTextMuted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
-        error?.let { item { Text(it, color = Red) } }
+        error?.let {
+            item {
+                PocketCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+                    Text(it, color = MintNegative, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+                }
+            }
+        }
+        if (!loading && report == null && error == null) item { CheckGuide() }
         report?.let { r ->
             val risk = scoreToken(r)
             item { ReportCard(r, risk) }
             item {
                 if (watched) {
-                    OutlinedButton(onClick = {
-                        WatchStore.remove(context, r.address)
-                        watched = false
-                    }) { Text("Remove from watchlist") }
+                    OutlinedButton(
+                        onClick = {
+                            WatchStore.remove(context, r.address)
+                            watched = false
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text("Remove from watchlist") }
                 } else {
-                    Button(onClick = {
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        WatchStore.upsert(
-                            context,
-                            WatchItem(r.address, r.symbol, r.name, r.priceUsd, risk.score)
-                        )
-                        WatchWorker.schedule(context)
-                        watched = true
-                    }) { Text("Watch + alert me on big moves") }
+                    Button(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            WatchStore.upsert(
+                                context,
+                                WatchItem(r.address, r.symbol, r.name, r.priceUsd, risk.score)
+                            )
+                            WatchWorker.schedule(context)
+                            watched = true
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_bell), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Watch this token")
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "Alerts run on your phone every ~30 min: price move ≥10% or score drop ≥15.",
+                    "Checked about every 30 min. Alerts for ≥10% price moves or a ≥15-point score drop.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MintTextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -389,94 +581,291 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
 }
 
 @Composable
-fun ReportCard(r: TokenReport, risk: RiskResult) {
-    val scoreColor = when {
-        risk.score >= 75 -> Green
-        risk.score >= 55 -> Color(0xFF7ED957)
-        risk.score >= 35 -> Amber
-        else -> Red
+private fun ExampleChip(label: String, onClick: () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = MintPrimaryContainer,
+        modifier = Modifier.clickable { onClick() },
+    ) {
+        Text(
+            label,
+            color = MintPrimary,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
     }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(64.dp).clip(CircleShape).background(scoreColor),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "${risk.score}",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black
-                    )
-                }
-                Column(Modifier.padding(start = 14.dp)) {
-                    Text("${r.name} (${r.symbol})", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text(risk.verdict, color = scoreColor, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "${fmtUsd(r.priceUsd)} · MCap ${fmtUsd(r.marketCapUsd ?: r.fdvUsd)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+}
+
+@Composable
+private fun CheckGuide() {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(80.dp).clip(CircleShape).background(MintPrimaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = MintPrimary, modifier = Modifier.size(38.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Check a token", style = MaterialTheme.typography.titleMedium, fontSize = 20.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Understand the risks before you buy.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MintTextMuted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                "Liquidity & trading activity",
+                "Holder concentration",
+                "Mint & freeze authorities",
+            ).forEach { line ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MintPositive, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = MintTextSecondary)
                 }
             }
-            r.topPool?.let { p ->
-                Text(
-                    "Top pool: ${p.name} on ${p.dex} · Liq ${fmtUsd(p.reserveUsd)} · " +
-                        "Vol 24h ${fmtUsd(p.volume24h)} · ${p.change24h?.let { fmtPct(it) + " 24h" } ?: ""}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            risk.reasons.forEach { (good, text) ->
-                Row {
-                    Text(if (good) "✓ " else "⚠ ", color = if (good) Green else Amber)
-                    Text(text, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Text(
-                "Score is explainable: every line above maps to a CoinGecko/GeckoTerminal field. " +
-                    "Data by CoinGecko. Not financial advice.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("Market data by CoinGecko.", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+    }
+}
+
+@Composable
+private fun ScoreRing(score: Int, color: Color) {
+    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 9.dp.toPx()
+            val inset = stroke / 2
+            drawArc(
+                color = MintBorder,
+                startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
+            drawArc(
+                color = color,
+                startAngle = -90f, sweepAngle = 360f * (score.coerceIn(0, 100) / 100f), useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$score", fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
+            Text("/100", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
         }
     }
 }
 
 @Composable
-fun WatchScreen(onOpen: (String) -> Unit) {
+fun ReportCard(r: TokenReport, risk: RiskResult) {
+    val scoreColor = when {
+        risk.score >= 75 -> MintPositive
+        risk.score >= 55 -> MintWarning
+        risk.score >= 35 -> Color(0xFFFF9E57)
+        else -> MintNegative
+    }
+    val warnings = risk.reasons.filter { !it.first }
+    val positives = risk.reasons.filter { it.first }
+    val verdictShort = risk.verdict.substringBefore(" —")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PocketCard {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        r.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(shape = CircleShape, color = MintSurfaceHigh) {
+                        Text(
+                            r.symbol,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MintTextSecondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                Text(
+                    "${fmtUsd(r.priceUsd)}  ·  MCap ${fmtUsd(r.marketCapUsd ?: r.fdvUsd)}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MintTextSecondary,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ScoreRing(risk.score, scoreColor)
+                    Spacer(Modifier.width(20.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(verdictShort, color = scoreColor, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (warnings.isEmpty()) "No warnings" else "${warnings.size} warning${if (warnings.size == 1) "" else "s"} to review",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (warnings.isEmpty()) MintPositive else MintWarning,
+                        )
+                        Text(
+                            "PocketCheck score · Higher is better",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MintTextMuted,
+                        )
+                    }
+                }
+            }
+        }
+        if (warnings.isNotEmpty()) {
+            PocketCard(containerColor = MintWarningContainer) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MintWarning, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Warnings", style = MaterialTheme.typography.titleSmall, color = MintWarning)
+                        Spacer(Modifier.width(8.dp))
+                        Text("${warnings.size}", style = MaterialTheme.typography.bodyMedium, color = MintTextMuted)
+                    }
+                    warnings.forEach { (_, text) ->
+                        Row {
+                            Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MintWarning, modifier = Modifier.size(18.dp).padding(top = 1.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+        if (positives.isNotEmpty()) {
+            PocketCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MintPositive, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Positive signals", style = MaterialTheme.typography.titleSmall, color = MintPositive)
+                        Spacer(Modifier.width(8.dp))
+                        Text("${positives.size}", style = MaterialTheme.typography.bodyMedium, color = MintTextMuted)
+                    }
+                    positives.forEach { (_, text) ->
+                        Row {
+                            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MintPositive, modifier = Modifier.size(18.dp).padding(top = 1.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(text, style = MaterialTheme.typography.bodyMedium, color = MintTextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        r.topPool?.let { p ->
+            PocketCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Market details", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Top liquidity pool: ${p.name} on ${p.dex}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MintTextSecondary,
+                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Liquidity", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                            Text(fmtUsd(p.reserveUsd), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Medium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("24h volume", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                            Text(fmtUsd(p.volume24h), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Medium)
+                        }
+                        Column {
+                            Text("24h change", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                            Text(
+                                p.change24h?.let { fmtPct(it) } ?: "—",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Medium,
+                                color = when {
+                                    p.change24h == null -> MintTextSecondary
+                                    p.change24h >= 0 -> MintPositive
+                                    else -> MintNegative
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            "Each signal is based on CoinGecko or GeckoTerminal data. " +
+                "Market data by CoinGecko. Not financial advice.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MintTextMuted,
+        )
+    }
+}
+
+@Composable
+fun WatchScreen(onOpen: (String) -> Unit, onCheckTab: () -> Unit) {
     val context = LocalContext.current
     var items by remember { mutableStateOf(WatchStore.load(context)) }
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Watchlist", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Watchlist", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "PocketCheck re-scores these on your phone and notifies you on big moves.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "Monitor tokens and get alerts on your device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MintTextMuted,
             )
         }
         if (items.isEmpty()) item {
-            Text("Nothing watched yet. Check a token and tap “Watch”.")
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(80.dp).clip(CircleShape).background(MintPrimaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = MintPrimary, modifier = Modifier.size(36.dp))
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("No tokens watched yet", style = MaterialTheme.typography.titleMedium, fontSize = 20.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Add a token to get alerts about price swings and score changes.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MintTextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 300.dp),
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = onCheckTab,
+                    modifier = Modifier.height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) { Text("Check a token") }
+            }
         }
         items(items) { item ->
-            Card(
-                Modifier.fillMaxWidth().clickable { onOpen(item.address) },
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            PocketCard(Modifier.clickable { onOpen(item.address) }) {
                 Row(
-                    Modifier.padding(14.dp).fillMaxWidth(),
+                    Modifier.padding(16.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("${item.name} (${item.symbol})", fontWeight = FontWeight.Bold)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${item.name} (${item.symbol})",
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             "Last ${fmtUsd(item.lastPrice)} · Score ${item.lastScore ?: "—"}/100 · alert ±${item.alertPct.toInt()}%",
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MintTextMuted,
                         )
                     }
                     TextButton(onClick = {
@@ -505,45 +894,73 @@ fun WalletScreen(
         }
     }
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Your Seeker wallet", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier.size(80.dp).clip(CircleShape).background(MintSurfaceHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, tint = MintSecondary, modifier = Modifier.size(36.dp))
+        }
         Text(
-            "Connect through Seeker Connect / Mobile Wallet Adapter, then sign a " +
-                "PocketCheck message to prove the wallet is yours. No transaction, no fees.",
+            if (state.address == null) "Connect your Seeker wallet" else "Your Seeker wallet",
+            style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "Sign a message to verify wallet ownership.",
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MintTextMuted,
         )
         if (state.address == null) {
             SeekerConnectButton(onClick = onConnect, enabled = !state.isLoading)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MintPositive, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("No transaction. No fees.", style = MaterialTheme.typography.bodyMedium, color = MintTextSecondary)
+            }
         } else {
-            Text("Connected: ${state.address.take(4)}…${state.address.takeLast(4)}")
-            balance?.let { b ->
-                Text(
-                    "Devnet balance: ${"%.4f".format(b)} SOL" +
-                        (solPrice?.let { " ≈ ${fmtUsd(b * it)}" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall
-                )
+            PocketCard {
+                Column(
+                    Modifier.padding(16.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Connected: ${state.address.take(4)}…${state.address.takeLast(4)}", style = MaterialTheme.typography.titleSmall)
+                    balance?.let { b ->
+                        Text(
+                            "Devnet balance: ${"%.4f".format(b)} SOL" +
+                                (solPrice?.let { " ≈ ${fmtUsd(b * it)}" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MintTextSecondary,
+                        )
+                    }
+                }
             }
             Button(
                 onClick = { onSign("PocketCheck: I checked before I bought. ${System.currentTimeMillis()}") },
-                enabled = !state.isLoading
+                enabled = !state.isLoading,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp),
             ) { Text("Sign PocketCheck message") }
-            OutlinedButton(onClick = onDisconnect, enabled = !state.isLoading) {
-                Text("Disconnect")
-            }
+            OutlinedButton(
+                onClick = onDisconnect, enabled = !state.isLoading,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) { Text("Disconnect") }
         }
-        if (state.isLoading) CircularProgressIndicator()
+        if (state.isLoading) CircularProgressIndicator(color = MintPrimary)
         state.message?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MintTextSecondary)
         }
         Text(
-            "Wallet flow by Solana Mobile Seeker Connect. Prices by CoinGecko.",
+            "Powered by Seeker Connect.\nMarket data by CoinGecko.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MintTextMuted,
+            textAlign = TextAlign.Center,
         )
     }
 }
