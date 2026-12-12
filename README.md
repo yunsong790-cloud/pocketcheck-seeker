@@ -25,14 +25,14 @@ _Composite preview renders of the shipped UI with live market values from 2026-1
 
 ## Download
 
-- **APK:** `pocketcheck.apk` — version **1.0.2**, **32.5 MB**, release build,
+- **APK:** `pocketcheck.apk` — version **1.0.3**, **32.5 MB**, release build,
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.2/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.0.2).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.3/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.0.3).
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (85 seconds, composite demo — not a device recording):**
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.2/demo-composite.mp4
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.0.3/demo-composite.mp4
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
