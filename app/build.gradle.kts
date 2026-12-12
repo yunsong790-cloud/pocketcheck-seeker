@@ -11,8 +11,8 @@ android {
         applicationId = "com.pocketcheck_app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -40,7 +40,12 @@ android {
     defaultConfig {
         // Optional CoinGecko proxy base URL (see proxy/). Empty = keyless public APIs.
         // Set in local.properties as proxy.base.url=https://... — never put an API key here.
-        val proxyUrl = (project.findProperty("proxy.base.url") as String?) ?: ""
+        val localProps = java.util.Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        val proxyUrl = (project.findProperty("proxy.base.url") as String?)
+            ?: localProps.getProperty("proxy.base.url") ?: ""
         buildConfigField("String", "PROXY_BASE_URL", "\"$proxyUrl\"")
     }
 }

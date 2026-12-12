@@ -140,8 +140,14 @@ cp .env.example .env   # for your own reference; .env is git-ignored
 Set the proxy URL the app should call (public URL, not a secret). In `local.properties` (git-ignored):
 
 ```properties
-proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev
+proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev/api/v3
 ```
+
+The `/api/v3` suffix is required: the app appends `/onchain/...` paths and
+the proxy allowlist expects the full `/api/v3/onchain/...` form. The shipped
+v1.0.3 APK was built against the project's public proxy
+`https://pocketcheck-proxy.yunsong790.workers.dev/api/v3` (public URL, safe
+to share; the CoinGecko key stays in the Worker's secret store).
 
 > `proxy.base.url` is read in `app/build.gradle.kts` into `BuildConfig.PROXY_BASE_URL`. Leave it unset for the keyless fallback. Never put a CoinGecko key in the app, in any form.
 
