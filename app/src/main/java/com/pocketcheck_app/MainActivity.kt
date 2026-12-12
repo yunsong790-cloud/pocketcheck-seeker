@@ -486,6 +486,7 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
     var watched by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var notifDenied by remember { mutableStateOf(false) }
+    var checkSeq by remember { mutableStateOf(0) }
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> notifDenied = !granted }
@@ -506,19 +507,22 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
         error = null
         report = null
         watched = WatchStore.load(context).any { it.address == address }
+        val seq = ++checkSeq
         scope.launch {
             try {
-                report = Api.tokenReport(address)
+                val result = Api.tokenReport(address)
+                if (seq == checkSeq) report = result
             } catch (e: Api.ApiException) {
+                if (seq != checkSeq) return@launch
                 error = when (e.code) {
                     404 -> "CoinGecko has no data for this token yet. Check the address or retry later."
                     429 -> "Data service is rate limited. Wait a minute and retry."
                     else -> "Data request failed (HTTP ${e.code}). Please retry."
                 }
             } catch (e: Exception) {
-                error = "Couldn't reach CoinGecko. Check your connection and retry."
+                if (seq == checkSeq) error = "Couldn't reach CoinGecko. Check your connection and retry."
             } finally {
-                loading = false
+                if (seq == checkSeq) loading = false
             }
         }
     }

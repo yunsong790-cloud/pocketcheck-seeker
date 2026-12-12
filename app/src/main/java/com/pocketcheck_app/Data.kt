@@ -36,6 +36,13 @@ object Api {
 
     class ApiException(val code: Int, msg: String) : Exception("HTTP $code $msg")
 
+    private suspend fun getWithFallback(primary: String, fallback: String?): JSONObject {
+        return try { get(primary) } catch (e: Exception) {
+            if (fallback == null || fallback == primary) throw e
+            get(fallback)
+        }
+    }
+
     suspend fun solPriceUsd(): Double? = try {
         get("$CG/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true")
             .getJSONObject("solana").getDouble("usd")
@@ -50,7 +57,7 @@ object Api {
         val url = if (proxy.isNotEmpty())
             "$proxy/onchain/networks/solana/trending_pools"
         else "$GT/networks/solana/trending_pools"
-        val root = get(url)
+        val root = getWithFallback(url, if (proxy.isNotEmpty()) "$GT/networks/solana/trending_pools" else null)
         val arr = root.getJSONArray("data")
         return (0 until arr.length()).map { i ->
             val p = arr.getJSONObject(i)
@@ -83,9 +90,9 @@ object Api {
             "$proxy/onchain/networks/solana/tokens/$address/pools?page=1"
         else "$GT/networks/solana/tokens/$address/pools?page=1"
 
-        val info = get(infoUrl).getJSONObject("data").getJSONObject("attributes")
+        val info = getWithFallback(infoUrl, if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$address/info" else null).getJSONObject("data").getJSONObject("attributes")
         var poolsFetchFailed = false
-        val poolsRoot = try { get(poolsUrl) } catch (e: Exception) { poolsFetchFailed = true; null }
+        val poolsRoot = try { getWithFallback(poolsUrl, if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$address/pools?page=1" else null) } catch (e: Exception) { poolsFetchFailed = true; null }
 
         val candidates = mutableListOf<PoolCandidate>()
         if (poolsRoot != null) {
@@ -378,7 +385,9 @@ fun scoreToken(r: TokenReport): RiskResult {
         }
 
         val total = pool.buys1h + pool.sells1h
-        if (total < 20) {
+        if (r.poolIsQuote) {
+            add(0, EvidenceStatus.UNKNOWN, "Trade counts (1h)", "Unavailable", "Selected pool quotes this token, so pool trade counts belong to the other token and were not used.", poolData)
+        } else if (total < 20) {
             add(0, EvidenceStatus.UNKNOWN, "Trade counts (1h)", "${pool.buys1h} buys / ${pool.sells1h} sells", "Too few trades in the last hour to judge buy/sell balance.", poolData)
         } else {
             val sellShare = pool.sells1h.toDouble() / total
@@ -389,7 +398,9 @@ fun scoreToken(r: TokenReport): RiskResult {
             }
         }
 
-        if (pool.change24h == null) {
+        if (r.poolIsQuote) {
+            add(0, EvidenceStatus.UNKNOWN, "Price change (24h)", "Unavailable", "Selected pool quotes this token, so pool price change belongs to the other token and was not used.", poolData)
+        } else if (pool.change24h == null) {
             add(0, EvidenceStatus.UNKNOWN, "Price change (24h)", "Unavailable", "CoinGecko did not return the selected pool's 24-hour price change.", poolData)
         } else {
             val change = pool.change24h
@@ -418,6 +429,10 @@ fun scoreToken(r: TokenReport): RiskResult {
     val criticalUnknown = evidence.count { it.status == EvidenceStatus.UNKNOWN && it.title in criticalTitles }
     val unknownCount = evidence.count { it.status == EvidenceStatus.UNKNOWN }
     if (unknownCount >= 6) score = minOf(score, 60)
+    if (criticalUnknown >= 4) score = minOf(score, 60)
+    if (r.isHoneypot.equals("yes", true)) score = minOf(score, 39)
+    if (r.topPool == null && r.poolsFetchFailed) score = minOf(score, 60)
+    if (r.topPool == null && !r.poolsFetchFailed) score = minOf(score, 54)
     val verdict = when {
         criticalUnknown >= 4 -> "Insufficient data — cannot reliably assess yet. Score is based only on known data."
         unknownCount >= 6 -> "Insufficient data — too many checks are unknown. Score is capped and based only on known data."

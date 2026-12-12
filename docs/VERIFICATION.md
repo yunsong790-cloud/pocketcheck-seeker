@@ -1,4 +1,4 @@
-# Verification record (v1.1.6)
+# Verification record (v1.1.7)
 
 Verified on a real Android device:
 - SOL check selects SOL / USDC Orca pool; evidence groups render.
@@ -8,6 +8,6 @@ Verified on a real Android device:
 - Offline error message and repeated queries (v1.1.0, unchanged paths).
 - Launcher adaptive icon complete, not clipped.
 
-Unit tests: 28 tests passed in the v1.1.6 Kaggle build.
+Unit tests: 28 tests passed in the v1.1.7 Kaggle build.
 
 Not verified: physical Seeker Seed Vault, camera QR scan against a second screen, notification tap, Fake Wallet authorization-page identity verification (cause unknown).
