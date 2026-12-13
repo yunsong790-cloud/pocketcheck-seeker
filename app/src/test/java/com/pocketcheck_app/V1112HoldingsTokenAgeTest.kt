@@ -33,7 +33,7 @@ class V1112HoldingsTokenAgeTest {
     }
 
     private fun report(tokenAge: TokenAge?, poolCreatedAt: String) = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "Test", symbol = "TST", imageUrl = "",
         gtScore = 100.0, gtVerified = true, holdersCount = 500_000, top10Pct = 10.0,
         mintAuthority = "no", freezeAuthority = "no", isHoneypot = "no",

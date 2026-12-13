@@ -775,6 +775,17 @@ internal fun shortAddress(address: String): String =
 // top-10 concentration over 60%) caps at 54, both authorities cap at 39,
 // and unknown critical checks cap well below 100. Missing/non-finite data is
 // UNKNOWN, never silently safe or risky.
+// Exact-mint recognized issuer stablecoins. For these, mint/freeze
+// authority is the issuer's compliance control (expected by design), not a
+// memecoin rug lever, so it must not trigger the authority caps that made
+// official USDC score 39/Risky below a brand-new memecoin (v1.1.18).
+internal val RECOGNIZED_STABLECOINS = mapOf(
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" to "Circle USDC",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" to "Tether USDT",
+    "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" to "Paxos PYUSD",
+)
+internal fun recognizedStablecoin(address: String): String? = RECOGNIZED_STABLECOINS[address]
+
 fun scoreToken(r: TokenReport): RiskResult {
     var score = 50
     val evidence = mutableListOf<RiskEvidence>()
@@ -784,6 +795,7 @@ fun scoreToken(r: TokenReport): RiskResult {
     }
     val tokenInfo = "CoinGecko token info"
     val poolData = "CoinGecko pool data"
+    val stablecoin = recognizedStablecoin(r.address)
 
     val gtScore = r.gtScore.finiteOrNull()?.takeIf { it in 0.0..100.0 }
     if (gtScore == null) {
@@ -807,14 +819,18 @@ fun scoreToken(r: TokenReport): RiskResult {
         null -> add(0, EvidenceStatus.UNKNOWN, "Token info verification", "Unavailable", "CoinGecko did not return the verification status.", tokenInfo)
     }
 
-    when (r.mintAuthority.lowercase()) {
-        "no" -> add(8, EvidenceStatus.NORMAL, "Mint authority", "Revoked", "Additional tokens cannot be minted.", r.authoritySource)
-        "yes" -> add(-10, EvidenceStatus.RISK, "Mint authority", "Active", "Additional tokens can be minted.", r.authoritySource)
+    when {
+        stablecoin != null && r.mintAuthority.equals("yes", true) ->
+            add(0, EvidenceStatus.NORMAL, "Mint authority", "Issuer-controlled", "Recognized $stablecoin: the issuer mints and redeems against reserves. This is expected for a regulated stablecoin; you are trusting the issuer, not a memecoin deployer.", r.authoritySource)
+        r.mintAuthority.equals("no", true) -> add(8, EvidenceStatus.NORMAL, "Mint authority", "Revoked", "Additional tokens cannot be minted.", r.authoritySource)
+        r.mintAuthority.equals("yes", true) -> add(-10, EvidenceStatus.RISK, "Mint authority", "Active", "Additional tokens can be minted.", r.authoritySource)
         else -> add(0, EvidenceStatus.UNKNOWN, "Mint authority", "Unavailable", "CoinGecko did not confirm whether mint authority is active.", tokenInfo)
     }
-    when (r.freezeAuthority.lowercase()) {
-        "no" -> add(6, EvidenceStatus.NORMAL, "Freeze authority", "Revoked", "Token accounts cannot be frozen.", r.freezeAuthoritySource)
-        "yes" -> add(-8, EvidenceStatus.RISK, "Freeze authority", "Active", "Token accounts can be frozen.", r.freezeAuthoritySource)
+    when {
+        stablecoin != null && r.freezeAuthority.equals("yes", true) ->
+            add(0, EvidenceStatus.NORMAL, "Freeze authority", "Issuer-controlled", "Recognized $stablecoin: the issuer can freeze accounts for compliance (for example sanctioned addresses). Expected for a regulated stablecoin; issuer trust still applies.", r.freezeAuthoritySource)
+        r.freezeAuthority.equals("no", true) -> add(6, EvidenceStatus.NORMAL, "Freeze authority", "Revoked", "Token accounts cannot be frozen.", r.freezeAuthoritySource)
+        r.freezeAuthority.equals("yes", true) -> add(-8, EvidenceStatus.RISK, "Freeze authority", "Active", "Token accounts can be frozen.", r.freezeAuthoritySource)
         else -> add(0, EvidenceStatus.UNKNOWN, "Freeze authority", "Unavailable", "CoinGecko did not confirm whether freeze authority is active.", tokenInfo)
     }
 
@@ -828,7 +844,9 @@ fun scoreToken(r: TokenReport): RiskResult {
     }
 
     val devHoldingPct = r.devHoldingPct.validPctOrNull()
-    if (devHoldingPct == null) {
+    if (devHoldingPct == null && stablecoin != null) {
+        add(0, EvidenceStatus.NORMAL, "Developer holding", "Issuer-managed", "Recognized $stablecoin has no memecoin developer wallet; supply is issuer-managed against reserves.", tokenInfo)
+    } else if (devHoldingPct == null) {
         add(-3, EvidenceStatus.UNKNOWN, "Developer holding", "Unavailable", "CoinGecko did not return the developer holding percentage, so this is scored cautiously, not as safe.", tokenInfo)
     } else {
         val value = devHoldingPct
@@ -881,11 +899,11 @@ fun scoreToken(r: TokenReport): RiskResult {
         r.tokenExtensions == null ->
             add(-3, EvidenceStatus.UNKNOWN, "Token extensions", "Unavailable", "Solana mainnet RPC did not confirm this mint's extensions, so this is scored cautiously, not as safe.", "Solana mainnet RPC")
         foundDangerous.isNotEmpty() ->
-            add(-25, EvidenceStatus.RISK, "Token extensions", foundDangerous.joinToString(", "), foundDangerous.joinToString(" ") { dangerousExt[it] ?: it }, "Solana mainnet RPC")
+            add(-25, EvidenceStatus.RISK, "Token extensions", "${foundDangerous.size} high-risk", foundDangerous.joinToString(" ") { "$it: ${dangerousExt[it] ?: it}" }, "Solana mainnet RPC")
         r.tokenExtensions.isEmpty() ->
             add(0, EvidenceStatus.NORMAL, "Token extensions", "None", "No Token-2022 extensions were found on this mint.", "Solana mainnet RPC")
         else ->
-            add(0, EvidenceStatus.NORMAL, "Token extensions", r.tokenExtensions.joinToString(", "), "Extensions present, none of the high-risk ones PocketCheck checks for.", "Solana mainnet RPC")
+            add(0, EvidenceStatus.NORMAL, "Token extensions", "${r.tokenExtensions.size} present", "Extensions present (${r.tokenExtensions.joinToString(", ")}), none of the high-risk ones PocketCheck checks for.", "Solana mainnet RPC")
     }
 
     val pool = r.topPool
@@ -947,11 +965,11 @@ fun scoreToken(r: TokenReport): RiskResult {
             } else {
                 val note = "Token creation time could not be proven, so this is the selected pool's age, not the token's."
                 when {
-                    ageDays > 180 -> add(6, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 180 days. $note", poolData)
-                    ageDays > 30 -> add(3, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 30 days. $note", poolData)
+                    ageDays > 180 -> add(6, EvidenceStatus.NORMAL, "Selected pool age", fmtAge(ageDays), "The selected pool has existed for more than 180 days. $note", poolData)
+                    ageDays > 30 -> add(3, EvidenceStatus.NORMAL, "Selected pool age", fmtAge(ageDays), "The selected pool has existed for more than 30 days. $note", poolData)
                     ageDays < 2 -> add(-10, EvidenceStatus.RISK, "Selected pool age", fmtAge(ageDays), "The selected pool is brand new. $note", poolData)
-                    ageDays < 7 -> add(-5, EvidenceStatus.RISK, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is less than a week old. $note", poolData)
-                    else -> add(0, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is at least a week old. $note", poolData)
+                    ageDays < 7 -> add(-5, EvidenceStatus.RISK, "Selected pool age", fmtAge(ageDays), "The selected pool is less than a week old. $note", poolData)
+                    else -> add(0, EvidenceStatus.NORMAL, "Selected pool age", fmtAge(ageDays), "The selected pool is at least a week old. $note", poolData)
                 }
             }
         }
@@ -1006,7 +1024,17 @@ fun scoreToken(r: TokenReport): RiskResult {
     score = score.coerceIn(0, 100)
     val criticalTitles = setOf("Mint authority", "Freeze authority", "Honeypot check", "Developer holding", "Top 10 holders", "Token extensions")
     val criticalUnknown = evidence.count { it.status == EvidenceStatus.UNKNOWN && it.title in criticalTitles }
-    val unknownCount = evidence.count { it.status == EvidenceStatus.UNKNOWN }
+    // Quote-pool trade/price/FDV rows are a scope mismatch (the numbers
+    // belong to the other token), not missing data about this token, so
+    // they do not count toward the data-coverage cap (v1.1.18).
+    val quoteScopeTitles = setOf("Trade counts (1h)", "Price change (24h)", "Solana FDV vs liquidity")
+    val quoteUnknown = if (r.poolIsQuote) evidence.count {
+        it.status == EvidenceStatus.UNKNOWN && it.title in quoteScopeTitles
+    } else 0
+    // The three quote-scope rows are one scope limitation, counted once.
+    val unknownCount = evidence.count {
+        it.status == EvidenceStatus.UNKNOWN && !(r.poolIsQuote && it.title in quoteScopeTitles)
+    } + if (quoteUnknown > 0) 1 else 0
     val riskCount = evidence.count { it.status == EvidenceStatus.RISK }
     // Any critical unknown caps below the green band (>=75); more unknowns
     // cap harder. Even non-critical unknowns cap the top: 100 requires
@@ -1018,8 +1046,8 @@ fun scoreToken(r: TokenReport): RiskResult {
     score = minOf(score, unknownScoreCap(unknownCount))
     if (r.topPool == null && r.poolsFetchFailed) score = minOf(score, 59)
     if (r.topPool == null && !r.poolsFetchFailed) score = minOf(score, 54)
-    val mintActive = r.mintAuthority.equals("yes", true)
-    val freezeActive = r.freezeAuthority.equals("yes", true)
+    val mintActive = stablecoin == null && r.mintAuthority.equals("yes", true)
+    val freezeActive = stablecoin == null && r.freezeAuthority.equals("yes", true)
     if (mintActive && freezeActive) score = minOf(score, 39)
     else if (mintActive || freezeActive) score = minOf(score, 54)
     // Smooth concentration cap: no 35-point cliff at exactly 60% (F07).
@@ -1056,21 +1084,22 @@ fun scoreToken(r: TokenReport): RiskResult {
         else -> "High risk"
     }
     val reason = when {
-        r.isHoneypot.equals("yes", true) -> "flagged as a possible honeypot. Walk away."
+        r.isHoneypot.equals("yes", true) -> "Flagged as a possible honeypot. Walk away."
         foundDangerous.any { it == "permanentDelegate" || it == "nonTransferable" } ->
-            "dangerous Token-2022 extension found. Walk away unless you fully understand it."
+            "Dangerous Token-2022 extension found. Walk away unless you fully understand it."
         foundDangerous.isNotEmpty() -> "Token-2022 extension can tax, block, pause or freeze transfers."
-        mintActive && freezeActive -> "mint and freeze authorities are both still active."
-        mintActive -> "mint authority is still active; supply can be inflated."
-        freezeActive -> "freeze authority is still active; accounts can be frozen."
-        devHoldingPct != null && devHoldingPct > 20 -> "developer holds ${fmtShare(devHoldingPct)} of supply."
-        top10Pct != null && top10Pct >= 60 -> "top 10 holders control most of the supply."
-        criticalUnknown >= 3 -> "insufficient data — $criticalUnknown critical checks are unknown; score uses known data only."
+        mintActive && freezeActive -> "Mint and freeze authorities are both still active."
+        mintActive -> "Mint authority is still active; supply can be inflated."
+        freezeActive -> "Freeze authority is still active; accounts can be frozen."
+        devHoldingPct != null && devHoldingPct > 20 -> "Developer holds ${fmtShare(devHoldingPct)} of supply."
+        top10Pct != null && top10Pct >= 60 -> "Top 10 holders control most of the supply."
+        criticalUnknown >= 3 -> "Insufficient data — $criticalUnknown critical checks are unknown; score uses known data only."
+        stablecoin != null -> "Recognized $stablecoin; issuer controls are expected, issuer trust still applies."
         criticalUnknown >= 1 -> "$criticalUnknown critical safety check(s) unknown; score is capped."
-        score >= 75 -> "still do your own research."
-        score >= 55 -> "check the warnings below."
-        score >= 35 -> "small size only, if at all."
-        else -> "walk away unless you know exactly why."
+        score >= 75 -> "Still do your own research."
+        score >= 55 -> "Check the warnings below."
+        score >= 35 -> "Small size only, if at all."
+        else -> "Walk away unless you know exactly why."
     }
     val verdict = "$band — $reason"
     return RiskResult(score, verdict, evidence)
@@ -1143,9 +1172,9 @@ fun fmtCount(v: Long): String = when {
 }
 fun fmtAge(days: Double): String = when {
     !days.isFinite() || days < 0 -> "unknown"
-    days < 1.0 / 24 -> "${(days * 24 * 60).toInt()} minutes"
-    days < 1 -> "${(days * 24).toInt()} hours"
-    else -> "${days.toInt()} days"
+    days < 1.0 / 24 -> (days * 24 * 60).toInt().let { "$it minute${if (it == 1) "" else "s"}" }
+    days < 1 -> (days * 24).toInt().let { "$it hour${if (it == 1) "" else "s"}" }
+    else -> days.toInt().let { "$it day${if (it == 1) "" else "s"}" }
 }
 
 val BASE58 = Regex("^[1-9A-HJ-NP-Za-km-z]{32,44}$")

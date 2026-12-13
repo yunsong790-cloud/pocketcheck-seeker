@@ -16,7 +16,7 @@ class V1111ReviewFixesTest {
         change: Double? = 0.0, fdv: Double? = 10_000_000.0,
         createdAt: String = "2024-01-01T00:00:00Z",
     ) = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "Test", symbol = "TST", imageUrl = "",
         gtScore = gt, gtVerified = true, holdersCount = 500_000, top10Pct = top10,
         mintAuthority = mint, freezeAuthority = freeze, isHoneypot = honeypot,

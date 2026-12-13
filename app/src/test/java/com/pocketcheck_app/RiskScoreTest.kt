@@ -9,7 +9,7 @@ class RiskScoreTest {
         mint: String = "no", freeze: String = "no", top10: Double = 15.0,
         liq: Double = 2_000_000.0, gt: Double = 80.0, verified: Boolean = true,
     ) = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "Test", symbol = "TST", imageUrl = "",
         gtScore = gt, gtVerified = verified,
         holdersCount = 100_000, top10Pct = top10,
@@ -39,8 +39,8 @@ class RiskScoreTest {
 
     @Test fun extractAddressFromSolanaUri() {
         assertEquals(
-            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-            extractAddress("solana:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v?amount=1")
+            "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+            extractAddress("solana:DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263?amount=1")
         )
     }
 

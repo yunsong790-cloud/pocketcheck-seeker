@@ -1,3 +1,46 @@
+# PocketCheck v1.1.18 release notes
+
+versionCode 30, versionName 1.1.18. Release publication and demo video are
+separate final steps; README links point at the v1.1.18 release.
+
+APK built: 32,927,855 bytes, SHA-256
+b3b38f94a97f80f0f698bdb92fa937d5912c24ce6f66d5d3f60f3e284e405d21,
+81 unit tests passed, 0 failed (Kaggle build v57,
+yunshen123/pocketcheck-apk-build; v55/v56 had 2 test failures, fixed).
+Signing certificate SHA-256 fingerprint:
+0D:19:6E:DB:F0:0A:C6:B3:6F:F5:AF:D5:0F:DF:98:2F:FC:FA:F6:51:3C:BE:B2:B5:7A:CA:1D:5A:82:7B:48:3A
+(appended to the identity worker; old fingerprints retained, 20 total,
+verified live in assetlinks.json).
+
+v1.1.18 fixes every issue from the v1.1.17 emulator full test:
+- Scoring: exact-mint recognized issuer stablecoins (Circle USDC, Tether
+  USDT, Paxos PYUSD) no longer get memecoin authority caps; issuer
+  mint/freeze is labeled Issuer-controlled with issuer-trust wording.
+  Official USDC no longer scores 39/Risky below a new memecoin.
+  Quote-pool trade/price/FDV unknowns count once toward the coverage cap
+  (one scope limitation), not three times.
+- Data consistency: sparkline headline % is the same pool 24h change as
+  evidence/market details; checked line shows seconds and source scope;
+  chart gains 24h-ago/now and low/high labels.
+- Watch entry: "Watch this token" now sits right under the verdict;
+  Watchlist empty state says where to add.
+- Navigation: Check screen state survives tab switches and scanner
+  close (scanner is an overlay); closing the scanner no longer
+  re-checks a stale token over the last result.
+- Polish: evidence values wrap instead of truncating, extension values
+  shortened with names in the explanation, report shows short mint,
+  wallet footer bottom padding, accessibility descriptions on evidence
+  and empty-state icons, singular/plural age ("1 day"), capitalized
+  verdict reasons.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key,
+launcher-icon artwork change.
+Not verified: v1.1.18 on device/emulator, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.17 release notes
 
 versionCode 29, versionName 1.1.17. Release publication and demo video are

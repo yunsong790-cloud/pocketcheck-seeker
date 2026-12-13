@@ -6,7 +6,7 @@ import org.junit.Test
 
 class V108CopyTest {
     private fun report() = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "USD Coin",
         symbol = "USDC",
         imageUrl = "",

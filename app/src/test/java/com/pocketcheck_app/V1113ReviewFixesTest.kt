@@ -17,7 +17,7 @@ class V1113ReviewFixesTest {
         change: Double? = 0.0, fdv: Double? = 10_000_000.0,
         poolIsQuote: Boolean = false, tokenAge: TokenAge? = TokenAge(400.0, false),
     ) = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "Test", symbol = "TST", imageUrl = "",
         gtScore = gt, gtVerified = verified, holdersCount = holders, top10Pct = top10,
         mintAuthority = mint, freezeAuthority = freeze, isHoneypot = honeypot,
@@ -50,7 +50,7 @@ class V1113ReviewFixesTest {
         assertTrue(scoreToken(perfect(gt = null)).score <= 94)
         assertTrue(scoreToken(perfect(gt = null, verified = null, holders = null)).score <= 84)
         val quote = scoreToken(perfect(poolIsQuote = true, fdv = null))
-        assertTrue("quote score=${quote.score}", quote.score <= 84)
+        assertTrue("quote score=${quote.score}", quote.score <= 94) // v1.1.18: quote-scope unknowns count once
     }
 
     // F05: extreme crash cannot look solid; smooth between -40 and -80.

@@ -185,19 +185,6 @@ fun PocketCheckApp(
         }
     }
 
-    if (scanning) {
-        QrScanner(
-            onFound = { addr ->
-                scanning = false
-                checkAddress = addr
-                checkPoolAddress = null
-                tab = Tab.CHECK
-            },
-            onClose = { scanning = false }
-        )
-        return
-    }
-
     Box(Modifier.fillMaxSize().background(MintBackground)) {
         // Single faint brand glow at the top (8%, heavily feathered);
         // no hard-edged color blobs anywhere.
@@ -252,29 +239,51 @@ fun PocketCheckApp(
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             PocketHeader()
             Box(Modifier.weight(1f)) {
-                when (tab) {
-                    Tab.HOME -> HomeScreen(
-                        onPoolClick = { addr, poolAddr ->
-                            checkAddress = addr; checkPoolAddress = poolAddr; tab = Tab.CHECK
-                        },
-                        onScan = { scanning = true },
-                        onPaste = { tab = Tab.CHECK },
-                    )
-                    Tab.CHECK -> CheckScreen(
-                        initialAddress = checkAddress,
-                        initialPoolAddress = checkPoolAddress,
-                        checkEventSeq = checkEventSeq,
-                        onScan = { scanning = true },
-                    )
-                    Tab.WATCH -> WatchScreen(
-                        onOpen = { addr, pool -> checkAddress = addr; checkPoolAddress = pool; tab = Tab.CHECK },
-                        onCheckTab = { tab = Tab.CHECK },
-                    )
-                    Tab.WALLET -> WalletScreen(wallet, onConnect, onSign, onDisconnect) { addr ->
-                        checkAddress = addr; checkPoolAddress = null; tab = Tab.CHECK
+                // CheckScreen stays composed under other tabs and under the
+                // scanner overlay, so its input/report survive tab switches
+                // and scan-close (v1.1.18: closing the scanner used to
+                // re-check the stale home-tapped token over the last result).
+                CheckScreen(
+                    initialAddress = checkAddress,
+                    initialPoolAddress = checkPoolAddress,
+                    checkEventSeq = checkEventSeq,
+                    onScan = { scanning = true },
+                )
+                if (tab != Tab.CHECK) {
+                    Box(Modifier.fillMaxSize().background(MintBackground)) {
+                        when (tab) {
+                            Tab.HOME -> HomeScreen(
+                                onPoolClick = { addr, poolAddr ->
+                                    checkAddress = addr; checkPoolAddress = poolAddr; tab = Tab.CHECK
+                                },
+                                onScan = { scanning = true },
+                                onPaste = { tab = Tab.CHECK },
+                            )
+                            Tab.WATCH -> WatchScreen(
+                                onOpen = { addr, pool -> checkAddress = addr; checkPoolAddress = pool; tab = Tab.CHECK },
+                                onCheckTab = { tab = Tab.CHECK },
+                            )
+                            Tab.WALLET -> WalletScreen(wallet, onConnect, onSign, onDisconnect) { addr ->
+                                checkAddress = addr; checkPoolAddress = null; tab = Tab.CHECK
+                            }
+                            Tab.CHECK -> Unit
+                        }
                     }
                 }
             }
+        }
+    }
+    if (scanning) {
+        Box(Modifier.fillMaxSize().background(MintBackground)) {
+            QrScanner(
+                onFound = { addr ->
+                    scanning = false
+                    checkAddress = addr
+                    checkPoolAddress = null
+                    tab = Tab.CHECK
+                },
+                onClose = { scanning = false }
+            )
         }
     }
     }
@@ -289,7 +298,7 @@ private fun PocketHeader() {
         // Same indigo-to-cyan shield mark as the launcher icon, no circle
         // badge behind it (one brand mark everywhere).
         Icon(
-            painterResource(R.drawable.ic_shield_gradient), contentDescription = null,
+            painterResource(R.drawable.ic_shield_gradient), contentDescription = "PocketCheck logo",
             tint = Color.Unspecified, modifier = Modifier.size(28.dp),
         )
         Spacer(Modifier.width(10.dp))
@@ -746,8 +755,8 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
         if (!loading && report == null && error == null) item { CheckGuide() }
         report?.let { r ->
             val risk = scoreToken(r)
-            item { ReportCard(r, risk) }
-            item {
+            item { ReportCard(r, risk) {
+
                 if (watched) {
                     OutlinedButton(
                         onClick = {
@@ -798,7 +807,7 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
+            } }
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
@@ -831,7 +840,7 @@ private fun CheckGuide() {
             Modifier.size(64.dp).clip(CircleShape).background(CheckIconColor.copy(alpha = 0.14f)).border(1.dp, CheckIconColor.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_shield_outline), contentDescription = null, tint = CheckIconColor, modifier = Modifier.size(30.dp))
+            Icon(painterResource(R.drawable.ic_shield_outline), contentDescription = "Check a token", tint = CheckIconColor, modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.height(16.dp))
         Text("Check a token", style = MaterialTheme.typography.titleMedium)
@@ -907,7 +916,7 @@ private fun EvidenceSection(
     PocketCard(containerColor = containerColor) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(iconRes), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                Icon(painterResource(iconRes), contentDescription = title, tint = color, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(title, style = MaterialTheme.typography.titleSmall, color = color)
                 Spacer(Modifier.width(8.dp))
@@ -922,7 +931,7 @@ private fun EvidenceSection(
                         .padding(vertical = 7.dp, horizontal = 2.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(iconRes), contentDescription = null, tint = color, modifier = Modifier.size(17.dp))
+                        Icon(painterResource(iconRes), contentDescription = "${item.title}: ${item.value}. Tap for explanation.", tint = color, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
                             item.title,
@@ -939,9 +948,8 @@ private fun EvidenceSection(
                             color = color,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 140.dp),
+                            maxLines = 2,
+                            modifier = Modifier.widthIn(max = 170.dp),
                         )
                         Text(if (open) "  ▾" else "  ▸", color = MintTextMuted, style = MaterialTheme.typography.bodySmall)
                     }
@@ -969,7 +977,7 @@ private fun EvidenceSection(
 }
 
 @Composable
-fun ReportCard(r: TokenReport, risk: RiskResult) {
+fun ReportCard(r: TokenReport, risk: RiskResult, watchAction: @Composable () -> Unit = {}) {
     val scoreColor = when {
         risk.score >= 75 -> MintPositive
         risk.score >= 55 -> MintWarning
@@ -979,7 +987,7 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
     val warnings = risk.evidence.filter { it.status == EvidenceStatus.RISK }
     val positives = risk.evidence.filter { it.status == EvidenceStatus.NORMAL }
     val unknowns = risk.evidence.filter { it.status == EvidenceStatus.UNKNOWN }
-    val checkedTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(r.checkedAtEpochMs))
+    val checkedTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(r.checkedAtEpochMs))
     val verdictShort = risk.verdict.substringBefore(" —")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PocketCard {
@@ -1002,11 +1010,10 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
                     }
                 }
                 Text(
-                    r.address,
+                    "Mint ${shortAddress(r.address)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MintTextMuted,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     marketScopeLine(r.priceUsd, r.marketCapUsd, r.fdvUsd),
@@ -1043,8 +1050,11 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
                 )
             }
         }
+        // Visible Watch entry right under the verdict, not buried below
+        // evidence/chart/market details (v1.1.18).
+        watchAction()
         Text(
-            "Checked $checkedTime · CoinGecko data",
+            "Checked $checkedTime · CoinGecko pool data · figures refresh on each check",
             style = MaterialTheme.typography.bodySmall,
             color = MintTextMuted,
         )
@@ -1173,7 +1183,9 @@ private fun SparklineCard(r: TokenReport) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Price · 24h", style = MaterialTheme.typography.titleSmall)
-                val pct = if (closes.first() != 0.0) (closes.last() / closes.first() - 1) * 100 else 0.0
+                // Same pool 24h change as evidence/market details; the
+                // closes-derived move can differ by window (v1.1.18).
+                val pct = r.topPool?.change24h ?: if (closes.first() != 0.0) (closes.last() / closes.first() - 1) * 100 else 0.0
                 Text(fmtPct(pct), color = if (pct >= 0) MintPositive else MintNegative,
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold)
             }
@@ -1200,7 +1212,12 @@ private fun SparklineCard(r: TokenReport) {
                     prev = pt
                 }
             }
-            Text("Hourly closes · CoinGecko", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("24h ago", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
+                Text("Low ${fmtUsd(closes.min())} · High ${fmtUsd(closes.max())}", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
+                Text("Now", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
+            }
+            Text("Hourly closes · CoinGecko pool data · % is the pool 24h change, same as evidence above", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
         }
     }
 }
@@ -1320,13 +1337,13 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                     Modifier.size(64.dp).clip(CircleShape).background(WatchIconColor.copy(alpha = 0.14f)).border(1.dp, WatchIconColor.copy(alpha = 0.24f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ic_bell_outline), contentDescription = null, tint = WatchIconColor, modifier = Modifier.size(30.dp))
+                    Icon(painterResource(R.drawable.ic_bell_outline), contentDescription = "Watchlist alerts", tint = WatchIconColor, modifier = Modifier.size(30.dp))
                 }
                 Spacer(Modifier.height(16.dp))
                 Text("No tokens watched yet", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Add a token to get alerts about price swings and score changes.",
+                    "Check any token, then tap \"Watch this token\" under its score to add it here for price and score alerts.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MintTextMuted,
                     textAlign = TextAlign.Center,
@@ -1424,7 +1441,7 @@ fun WalletScreen(
     }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       item { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1444,7 +1461,7 @@ fun WalletScreen(
             Modifier.size(64.dp).clip(CircleShape).background(WalletIconColor.copy(alpha = 0.14f)).border(1.dp, WalletIconColor.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_wallet_outline), contentDescription = null, tint = WalletIconColor, modifier = Modifier.size(30.dp))
+            Icon(painterResource(R.drawable.ic_wallet_outline), contentDescription = "Wallet", tint = WalletIconColor, modifier = Modifier.size(30.dp))
         }
         Text(
             if (state.address == null) "Connect your Seeker wallet" else "Your Seeker wallet",

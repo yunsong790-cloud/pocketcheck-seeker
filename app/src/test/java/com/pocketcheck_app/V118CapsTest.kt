@@ -11,7 +11,7 @@ class V118CapsTest {
         liq: Double? = 2_000_000.0,
         extensions: List<String>? = emptyList(),
     ) = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "Test", symbol = "TST", imageUrl = "",
         gtScore = 30.0, gtVerified = true,
         holdersCount = 100_000, top10Pct = top10,

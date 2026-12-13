@@ -22,7 +22,7 @@ class V119FixesTest {
         extensions: List<String>? = emptyList(),
         discounted: Boolean = false,
     ) = TokenReport(
-        address = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         name = "Test", symbol = "TST", imageUrl = "",
         gtScore = gt, gtVerified = verified,
         holdersCount = 500_000, top10Pct = top10,
@@ -181,7 +181,7 @@ class V119FixesTest {
         assertNull(extractAddress("tx: $signature done"))
         assertNull(extractAddress("solana:$signature"))
         // A real address after a signature is still found, untruncated.
-        val mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        val mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
         assertEquals(mint, extractAddress("sig $signature mint $mint"))
         assertEquals(mint, extractAddress("solana:$mint?amount=1"))
     }
