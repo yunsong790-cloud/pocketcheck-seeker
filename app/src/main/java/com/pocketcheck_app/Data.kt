@@ -1,6 +1,8 @@
 package com.pocketcheck_app
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -16,12 +18,15 @@ internal fun String?.toFiniteDoubleOrNull(): Double? = this?.toDoubleOrNull()?.t
 internal fun Double?.validPctOrNull(): Double? = finiteOrNull()?.takeIf { it in 0.0..100.0 }
 internal fun Double?.validPositiveOrNull(): Double? = finiteOrNull()?.takeIf { it > 0 }
 internal fun Double?.validNonNegativeOrNull(): Double? = finiteOrNull()?.takeIf { it >= 0 }
+// A price cannot fall more than 100%. Below that is bad data = UNKNOWN,
+// applied at parse time so home, detail and scoring all agree (F15/F27).
+internal fun Double?.validChangeOrNull(): Double? = finiteOrNull()?.takeIf { it >= -100.0 }
 internal fun org.json.JSONObject?.optTradeCount(key: String): Int? {
     val o = this ?: return null
     if (!o.has(key) || o.isNull(key)) return null
     val v = o.opt(key)
     val n = when (v) { is Number -> v.toDouble(); is String -> v.toDoubleOrNull(); else -> null } ?: return null
-    return if (n.isFinite() && n >= 0 && n == kotlin.math.floor(n)) n.toInt() else null
+    return if (n.isFinite() && n >= 0 && n <= 2_000_000_000.0 && n == kotlin.math.floor(n)) n.toInt() else null
 }
 internal fun org.json.JSONObject.optStrictBoolean(key: String): Boolean? =
     if (!has(key) || isNull(key)) null else opt(key) as? Boolean
@@ -94,8 +99,8 @@ object Api {
                 priceUsd = a.optString("base_token_price_usd").toFiniteDoubleOrNull().validPositiveOrNull(),
                 reserveUsd = a.optString("reserve_in_usd").toFiniteDoubleOrNull().validNonNegativeOrNull(),
                 volume24h = a.optJSONObject("volume_usd")?.optString("h24")?.toFiniteDoubleOrNull().validNonNegativeOrNull(),
-                change24h = a.optJSONObject("price_change_percentage")?.optString("h24")?.toFiniteDoubleOrNull(),
-                change1h = a.optJSONObject("price_change_percentage")?.optString("h1")?.toFiniteDoubleOrNull(),
+                change24h = a.optJSONObject("price_change_percentage")?.optString("h24")?.toFiniteDoubleOrNull().validChangeOrNull(),
+                change1h = a.optJSONObject("price_change_percentage")?.optString("h1")?.toFiniteDoubleOrNull().validChangeOrNull(),
                 createdAt = a.optString("pool_created_at"),
                 buys1h = a.optJSONObject("transactions")?.optJSONObject("h1").optTradeCount("buys"),
                 sells1h = a.optJSONObject("transactions")?.optJSONObject("h1").optTradeCount("sells"),
@@ -104,7 +109,9 @@ object Api {
         } catch (e: Exception) { null } }
     }
 
-    suspend fun tokenReport(address: String, preferredPoolAddress: String? = null): TokenReport {
+    // light=true (home badges): fewer signature pages and a shorter age budget,
+    // so 8 badges do not turn into dozens of heavy RPC walks (F24).
+    suspend fun tokenReport(address: String, preferredPoolAddress: String? = null, light: Boolean = false): TokenReport {
         val proxy = BuildConfig.PROXY_BASE_URL.trimEnd('/')
         val infoUrl = if (proxy.isNotEmpty())
             "$proxy/onchain/networks/solana/tokens/$address/info"
@@ -113,9 +120,15 @@ object Api {
             "$proxy/onchain/networks/solana/tokens/$address/pools?page=1"
         else "$GT/networks/solana/tokens/$address/pools?page=1"
 
-        val info = getWithFallback(infoUrl, if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$address/info" else null).getJSONObject("data").getJSONObject("attributes")
+        // Info, pools and the mint account are independent: fetch in parallel
+        // instead of serially so the verdict does not wait on three round trips (F26).
         var poolsFetchFailed = false
-        val poolsRoot = try { getWithFallback(poolsUrl, if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$address/pools?page=1" else null) } catch (e: Exception) { poolsFetchFailed = true; null }
+        val (info, poolsRoot, mintInfoEarly) = coroutineScope {
+            val infoD = async { getWithFallback(infoUrl, if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$address/info" else null).getJSONObject("data").getJSONObject("attributes") }
+            val poolsD = async { try { getWithFallback(poolsUrl, if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$address/pools?page=1" else null) } catch (e: Exception) { poolsFetchFailed = true; null } }
+            val mintD = async { mintAccountInfo(address) }
+            Triple(infoD.await(), poolsD.await(), mintD.await())
+        }
 
         val candidates = mutableListOf<PoolCandidate>()
         if (poolsRoot != null) {
@@ -140,8 +153,8 @@ object Api {
                         priceUsd = null,
                         reserveUsd = reserve.validNonNegativeOrNull(),
                         volume24h = a.optJSONObject("volume_usd")?.optString("h24")?.toFiniteDoubleOrNull().validNonNegativeOrNull(),
-                        change24h = a.optJSONObject("price_change_percentage")?.optString("h24")?.toFiniteDoubleOrNull(),
-                        change1h = a.optJSONObject("price_change_percentage")?.optString("h1")?.toFiniteDoubleOrNull(),
+                        change24h = a.optJSONObject("price_change_percentage")?.optString("h24")?.toFiniteDoubleOrNull().validChangeOrNull(),
+                        change1h = a.optJSONObject("price_change_percentage")?.optString("h1")?.toFiniteDoubleOrNull().validChangeOrNull(),
                         createdAt = a.optString("pool_created_at"),
                         buys1h = a.optJSONObject("transactions")?.optJSONObject("h1").optTradeCount("buys"),
                         sells1h = a.optJSONObject("transactions")?.optJSONObject("h1").optTradeCount("sells"),
@@ -161,7 +174,7 @@ object Api {
         val fdv = selected?.fdvUsd
         val mcap = selected?.marketCapUsd
 
-        val mintInfo = mintAccountInfo(address)
+        val mintInfo = mintInfoEarly
         val extensions = mintInfo?.extensions
         val holders = info.optJSONObject("holders")
         val dist = holders?.optJSONObject("distribution_percentage")
@@ -172,7 +185,7 @@ object Api {
             imageUrl = info.optString("image_url"),
             gtScore = info.optStrictDouble("gt_score")?.takeIf { it in 0.0..100.0 },
             gtVerified = info.optStrictBoolean("gt_verified"),
-            holdersCount = holders?.optStrictDouble("count")?.takeIf { it > 0 }?.toLong(),
+            holdersCount = holders?.optStrictDouble("count")?.takeIf { it > 0 && it == kotlin.math.floor(it) && it <= 9.0e15 }?.toLong(),
             top10Pct = dist?.optString("top_10")?.toFiniteDoubleOrNull().validPctOrNull()?.takeIf { it > 0 },
             // On-chain mint account is authoritative when readable; CoinGecko is fallback.
             mintAuthority = mintInfo?.mintAuthority ?: info.optString("mint_authority"),
@@ -191,8 +204,9 @@ object Api {
             requestedPoolUnavailable = !preferredPoolAddress.isNullOrBlank() &&
                 candidates.none { it.pool.address == preferredPoolAddress },
             authoritySource = if (mintInfo?.mintAuthority != null) "Solana mainnet RPC (mint account)" else "CoinGecko token info",
+            freezeAuthoritySource = if (mintInfo?.freezeAuthority != null) "Solana mainnet RPC (mint account)" else "CoinGecko token info",
             oldestPoolCreatedAt = candidates.map { it.pool.createdAt }.filter { it.isNotBlank() }.minOrNull(),
-            tokenAge = tokenAge(address, candidates.map { it.pool.createdAt }.filter { it.isNotBlank() }.minOrNull()),
+            tokenAge = tokenAge(address, candidates.map { it.pool.createdAt }.filter { it.isNotBlank() }.minOrNull(), light),
         )
     }
 
@@ -327,18 +341,41 @@ object Api {
     } catch (e: Exception) { null }
 
     // Token age from chain history: walk getSignaturesForAddress for the
-    // mint backwards (bounded pages). Reaching the end proves the oldest
-    // signature ~ creation (exact). Hitting the page cap only proves a
-    // lower bound. The oldest known pool also proves the token existed
+    // mint backwards (bounded pages, time budget, cached). Even reaching the
+    // end of returned history does NOT prove creation (RPC may retain only
+    // part of history), so the result is always an "at least" lower bound. The oldest known pool also proves the token existed
     // then, so it raises the lower bound. Null = nothing proven; scoring
     // then falls back to selected-pool age, honestly labeled as pool age.
-    suspend fun tokenAge(address: String, oldestPoolCreatedAt: String?): TokenAge? {
+    private val tokenAgeCache = mutableMapOf<String, Pair<Long, TokenAge>>()
+
+    suspend fun tokenAge(address: String, oldestPoolCreatedAt: String?, light: Boolean = false): TokenAge? {
+        val poolAgeDaysEarly = try {
+            oldestPoolCreatedAt?.let {
+                ((Instant.now().epochSecond - Instant.parse(it).epochSecond) / 86400.0)
+                    .takeIf { d -> d.isFinite() && d >= 0 }
+            }
+        } catch (e: Exception) { null }
+        // Oldest known pool already proves >180d: max age credit, no RPC walk.
+        if (poolAgeDaysEarly != null && poolAgeDaysEarly > 180) {
+            return resolveTokenAge(null, false, poolAgeDaysEarly)
+        }
+        synchronized(tokenAgeCache) {
+            tokenAgeCache[address]?.let { (at, age) ->
+                if (System.currentTimeMillis() - at < 6 * 3600_000L) {
+                    // Pool bound may have grown; keep the larger lower bound.
+                    return if (poolAgeDaysEarly != null && poolAgeDaysEarly > age.days)
+                        resolveTokenAge(null, false, poolAgeDaysEarly) else age
+                }
+            }
+        }
         var sigAgeDays: Double? = null
         var sigExact = false
+        val deadlineMs = System.currentTimeMillis() + if (light) 4_000 else 9_000
         try {
             var before: String? = null
             var oldestBlockTime: Long? = null
-            for (page in 0 until 5) {
+            for (page in 0 until if (light) 2 else 5) {
+                if (System.currentTimeMillis() > deadlineMs) break
                 val opts = if (before == null) """{"limit":1000}"""
                     else """{"limit":1000,"before":"$before"}"""
                 val root = rpc(
@@ -352,6 +389,9 @@ object Api {
                 val bt = last?.optLong("blockTime", 0L)?.takeIf { it > 0 }
                 if (bt != null) oldestBlockTime = bt
                 before = last?.optString("signature")?.takeIf { it.isNotBlank() }
+                // Lower bound already past the top age band: stop walking.
+                val btNow = oldestBlockTime
+                if (btNow != null && Instant.now().epochSecond - btNow > 180L * 86400) break
                 if (arr.length() < 1000) { sigExact = oldestBlockTime != null; break }
                 if (before == null) break
             }
@@ -361,13 +401,11 @@ object Api {
                     .takeIf { it.isFinite() && it >= 0 }
             }
         } catch (e: Exception) { /* fall through to pool lower bound */ }
-        val poolAgeDays = try {
-            oldestPoolCreatedAt?.let {
-                ((Instant.now().epochSecond - Instant.parse(it).epochSecond) / 86400.0)
-                    .takeIf { d -> d.isFinite() && d >= 0 }
-            }
-        } catch (e: Exception) { null }
-        return resolveTokenAge(sigAgeDays, sigExact, poolAgeDays)
+        val resolved = resolveTokenAge(sigAgeDays, sigExact, poolAgeDaysEarly)
+        if (resolved != null) synchronized(tokenAgeCache) {
+            tokenAgeCache[address] = System.currentTimeMillis() to resolved
+        }
+        return resolved
     }
 
     // 24h hourly closes for the mini chart, via the proxy (key stays server-side)
@@ -533,14 +571,22 @@ internal fun sortHoldingsByValue(holdings: List<Holding>): List<Holding> =
     )
 
 // Token age in days. exact=false means a proven lower bound ("at least").
-data class TokenAge(val days: Double, val exact: Boolean)
+// Signature history alone never proves the creation event, so resolveTokenAge
+// always returns a lower bound and records which evidence supplied it (F09-F11).
+data class TokenAge(val days: Double, val exact: Boolean, val source: String = "chain history / oldest known pool")
 
 internal fun resolveTokenAge(sigAgeDays: Double?, sigExact: Boolean, oldestPoolAgeDays: Double?): TokenAge? {
     val sig = sigAgeDays?.takeIf { it.isFinite() && it >= 0 }
     val pool = oldestPoolAgeDays?.takeIf { it.isFinite() && it >= 0 }
-    if (sig != null && sigExact) return TokenAge(maxOf(sig, pool ?: 0.0), exact = true)
     val lower = listOfNotNull(sig, pool).maxOrNull() ?: return null
-    return TokenAge(lower, exact = false)
+    val source = when {
+        sig != null && pool != null && pool > sig -> "CoinGecko oldest known pool"
+        sig != null && pool != null && sig > pool -> "Solana mainnet RPC (oldest observed activity)"
+        sig != null && pool != null -> "Solana mainnet RPC + CoinGecko oldest known pool"
+        pool != null -> "CoinGecko oldest known pool"
+        else -> "Solana mainnet RPC (oldest observed activity)"
+    }
+    return TokenAge(lower, exact = false, source = source)
 }
 data class MintAccountInfo(val extensions: List<String>?, val mintAuthority: String?, val freezeAuthority: String?)
 
@@ -552,6 +598,10 @@ data class HoldingsResult(
     val failedPrograms: Int,
     val totalPrograms: Int = 2,
     val unparsedAccounts: Int = 0,
+    // Valuation coverage (F21/F22): how many holdings were sent for a quote
+    // and how many actually priced. RPC-complete != valuation-complete.
+    val quotedCount: Int = 0,
+    val pricedCount: Int = 0,
 )
 
 // One wallet can hold the same mint in several token accounts; merge them so
@@ -617,6 +667,7 @@ data class TokenReport(
     val tokenExtensions: List<String>? = null,
     val requestedPoolUnavailable: Boolean = false,
     val authoritySource: String = "CoinGecko token info",
+    val freezeAuthoritySource: String = "CoinGecko token info",
     val oldestPoolCreatedAt: String? = null,
     val tokenAge: TokenAge? = null,
 )
@@ -672,6 +723,51 @@ internal fun liquidityPoints(effectiveLiquidityUsd: Double): Int {
     return (y0 + t * (y1 - y0)).roundToInt().coerceIn(-12, 10)
 }
 
+// Data-coverage ceiling: 100 only with zero unknowns (F04).
+internal fun unknownScoreCap(unknownCount: Int): Int = when {
+    unknownCount <= 0 -> 100
+    unknownCount == 1 -> 94
+    unknownCount == 2 -> 89
+    unknownCount == 3 -> 84
+    unknownCount <= 5 -> 74
+    else -> 54
+}
+
+// Smooth Top-10 concentration ceiling (F07): 40%->89, 50%->74, 60%->54,
+// 80%->44, 100%->34, linearly interpolated; no cliff at 60%.
+internal fun top10ScoreCap(top10Pct: Double): Int {
+    val v = top10Pct.finiteOrNull() ?: return 100
+    if (v <= 40.0) return 100
+    val anchors = listOf(40.0 to 89.0, 50.0 to 74.0, 60.0 to 54.0, 80.0 to 44.0, 100.0 to 34.0)
+    if (v >= 100.0) return 34
+    val (x0, y0) = anchors.last { it.first <= v }
+    val (x1, y1) = anchors.first { it.first > v }
+    return (y0 + (v - x0) / (x1 - x0) * (y1 - y0)).roundToInt()
+}
+
+// Extreme-move ceiling (F05): -40%->74, -80% and below->54; >+100%->74.
+internal fun priceChangeScoreCap(change24h: Double): Int {
+    val c = change24h.finiteOrNull() ?: return 100
+    return when {
+        c <= -80.0 -> 54
+        c < -40.0 -> (74.0 - (-40.0 - c) / 40.0 * 20.0).roundToInt()
+        c > 100.0 -> 74
+        else -> 100
+    }
+}
+
+// Near-zero GT Score ceiling (F08): GT 0->54, rising smoothly to no cap at 50.
+internal fun gtScoreCap(gtScore: Double): Int {
+    val g = gtScore.finiteOrNull() ?: return 100
+    if (g >= 50.0) return 100
+    if (g <= 0.0) return 54
+    return (54.0 + g / 50.0 * 35.0).roundToInt()
+}
+
+// Shortened address for share cards / lists: EPjF…Dt1v (F20).
+internal fun shortAddress(address: String): String =
+    if (address.length <= 10) address else address.take(4) + "…" + address.takeLast(4)
+
 // Transparent, explainable safety score 0-100 (higher = safer).
 // Points alone can saturate: a token with every other signal perfect could
 // still reach 95+ with mint+freeze authority active. Hard caps therefore sit
@@ -717,8 +813,8 @@ fun scoreToken(r: TokenReport): RiskResult {
         else -> add(0, EvidenceStatus.UNKNOWN, "Mint authority", "Unavailable", "CoinGecko did not confirm whether mint authority is active.", tokenInfo)
     }
     when (r.freezeAuthority.lowercase()) {
-        "no" -> add(6, EvidenceStatus.NORMAL, "Freeze authority", "Revoked", "Token accounts cannot be frozen.", r.authoritySource)
-        "yes" -> add(-8, EvidenceStatus.RISK, "Freeze authority", "Active", "Token accounts can be frozen.", r.authoritySource)
+        "no" -> add(6, EvidenceStatus.NORMAL, "Freeze authority", "Revoked", "Token accounts cannot be frozen.", r.freezeAuthoritySource)
+        "yes" -> add(-8, EvidenceStatus.RISK, "Freeze authority", "Active", "Token accounts can be frozen.", r.freezeAuthoritySource)
         else -> add(0, EvidenceStatus.UNKNOWN, "Freeze authority", "Unavailable", "CoinGecko did not confirm whether freeze authority is active.", tokenInfo)
     }
 
@@ -774,11 +870,11 @@ fun scoreToken(r: TokenReport): RiskResult {
     val dangerousExt = mapOf(
         "permanentDelegate" to "A permanent delegate can move tokens out of holder wallets without approval.",
         "nonTransferable" to "Tokens cannot be transferred after purchase.",
-        "transferFeeConfig" to "A transfer fee can take part (potentially all) of every transfer.",
+        "transferFeeConfig" to "A transfer-fee configuration is present; a fee may apply to transfers and can be changed by its authority.",
         "transferHook" to "A transfer hook program runs on every transfer and can block or tax transfers.",
-        "defaultAccountState" to "New token accounts may start frozen.",
-        "pausableConfig" to "Transfers can be paused by an authority.",
-        "mintCloseAuthority" to "The mint account can be closed by an authority.",
+        "defaultAccountState" to "A default-account-state configuration is present; depending on its setting, new token accounts may start frozen.",
+        "pausableConfig" to "A pausable configuration is present; transfers may be paused by an authority.",
+        "mintCloseAuthority" to "A mint-close authority is configured; the mint account may be closed by that authority.",
     )
     val foundDangerous = r.tokenExtensions?.filter { it in dangerousExt } ?: emptyList()
     when {
@@ -808,8 +904,10 @@ fun scoreToken(r: TokenReport): RiskResult {
             add(0, EvidenceStatus.UNKNOWN, "Selected pool liquidity", "Unavailable", "CoinGecko did not return the selected pool's reserve.", poolData)
         } else {
             val points = liquidityPoints(liq)
-            val discountedNote = if (r.poolLiquidityDiscounted && reportedLiq != null && liq < reportedLiq)
-                " Reported reserve ${fmtUsd(reportedLiq)} looks implausible vs 24h volume, so only ${fmtUsd(liq)} is credited."
+            // Disclose whenever scoring credits less than the reported
+            // reserve, not only past the 100x suspect label (F12/F13).
+            val discountedNote = if (reportedLiq != null && liq < reportedLiq - 0.5)
+                " Reported reserve is ${fmtUsd(reportedLiq)}, so only ${fmtUsd(liq)} is credited for scoring (heuristic discount when reserve dwarfs 24h volume, not a cash-out guarantee)."
             else ""
             add(
                 points,
@@ -834,13 +932,13 @@ fun scoreToken(r: TokenReport): RiskResult {
         if (tAge != null && (tAge.exact || tAge.days >= 7)) {
             val label = if (tAge.exact) fmtAge(tAge.days) else "at least ${fmtAge(tAge.days)}"
             val note = if (tAge.exact) "Oldest on-chain activity for this mint."
-                else "Proven lower bound from chain history / oldest known pool; the token may be older."
+                else "Proven lower bound (${tAge.source}); the token may be older. Signature history alone does not prove the creation date."
             when {
-                tAge.days > 180 -> add(6, EvidenceStatus.NORMAL, "Token age", label, "Token has existed for more than 180 days. $note", "Solana mainnet RPC")
-                tAge.days > 30 -> add(3, EvidenceStatus.NORMAL, "Token age", label, "Token has existed for more than 30 days. $note", "Solana mainnet RPC")
-                tAge.exact && tAge.days < 2 -> add(-10, EvidenceStatus.RISK, "Token age", label, "Token is brand new. $note", "Solana mainnet RPC")
-                tAge.exact && tAge.days < 7 -> add(-5, EvidenceStatus.RISK, "Token age", label, "Token is less than a week old. $note", "Solana mainnet RPC")
-                else -> add(0, EvidenceStatus.NORMAL, "Token age", label, "Token is at least a week old. $note", "Solana mainnet RPC")
+                tAge.days > 180 -> add(6, EvidenceStatus.NORMAL, "Token age", label, "Token has existed for more than 180 days. $note", tAge.source)
+                tAge.days > 30 -> add(3, EvidenceStatus.NORMAL, "Token age", label, "Token has existed for more than 30 days. $note", tAge.source)
+                tAge.exact && tAge.days < 2 -> add(-10, EvidenceStatus.RISK, "Token age", label, "Token is brand new. $note", tAge.source)
+                tAge.exact && tAge.days < 7 -> add(-5, EvidenceStatus.RISK, "Token age", label, "Token is less than a week old. $note", tAge.source)
+                else -> add(0, EvidenceStatus.NORMAL, "Token age", label, "Token is at least a week old. $note", tAge.source)
             }
         } else {
             val ageDays = pool.ageDays
@@ -860,7 +958,7 @@ fun scoreToken(r: TokenReport): RiskResult {
 
         val buys1h = pool.buys1h?.takeIf { it >= 0 }
         val sells1h = pool.sells1h?.takeIf { it >= 0 }
-        val total = if (buys1h != null && sells1h != null) buys1h + sells1h else -1
+        val total = if (buys1h != null && sells1h != null) buys1h.toLong() + sells1h.toLong() else -1L
         if (r.poolIsQuote) {
             add(0, EvidenceStatus.UNKNOWN, "Trade counts (1h)", "Unavailable", "Selected pool quotes this token, so pool trade counts belong to the other token and were not used.", poolData)
         } else if (buys1h == null || sells1h == null) {
@@ -868,10 +966,13 @@ fun scoreToken(r: TokenReport): RiskResult {
         } else if (total < 20) {
             add(0, EvidenceStatus.UNKNOWN, "Trade counts (1h)", "${buys1h} buys / ${sells1h} sells", "Too few trades in the last hour to judge buy/sell balance.", poolData)
         } else {
-            val sellShare = sells1h.toDouble() / total
+            val sellShare = sells1h.toDouble() / total.toDouble()
             when {
+                // Zero/near-zero sells proves no exit happened, not safety (F06).
+                sells1h == 0 -> add(0, EvidenceStatus.RISK, "Trade counts (1h)", "${buys1h} buys / 0 sells", "No sells observed in the last hour. That does not prove a honeypot, but a working exit was not observed either, so this earns no safety credit.", poolData)
+                sells1h < 5 && buys1h >= 50 -> add(0, EvidenceStatus.RISK, "Trade counts (1h)", "${buys1h} buys / ${sells1h} sells", "Very few sells observed in the last hour, so this earns no safety credit.", poolData)
                 sellShare > 0.65 -> add(-8, EvidenceStatus.RISK, "Trade counts (1h)", "${sells1h} sells / ${buys1h} buys", "Sell pressure was high in the last hour.", poolData)
-                sellShare < 0.35 -> add(4, EvidenceStatus.NORMAL, "Trade counts (1h)", "${buys1h} buys / ${sells1h} sells", "Buy pressure was stronger in the last hour.", poolData)
+                sellShare < 0.35 -> add(4, EvidenceStatus.NORMAL, "Trade counts (1h)", "${buys1h} buys / ${sells1h} sells", "Buy pressure was stronger in the last hour, and sells did occur.", poolData)
                 else -> add(0, EvidenceStatus.NORMAL, "Trade counts (1h)", "${buys1h} buys / ${sells1h} sells", "Buy and sell counts were comparatively balanced.", poolData)
             }
         }
@@ -895,9 +996,9 @@ fun scoreToken(r: TokenReport): RiskResult {
         } else {
             val ratio = fdv / liq
             when {
-                ratio > 100 -> add(-8, EvidenceStatus.RISK, "Solana FDV vs liquidity", "${ratio.toInt()}x", "Solana FDV (${fmtUsd(fdv)}) is ${ratio.toInt()}x the selected pool's credited liquidity, so large trades may move the price.", poolData)
-                ratio < 10 -> add(3, EvidenceStatus.NORMAL, "Solana FDV vs liquidity", "${"%.1f".format(ratio)}x", "The FDV-to-liquidity ratio is below 10x.", poolData)
-                else -> add(0, EvidenceStatus.NORMAL, "Solana FDV vs liquidity", "${"%.1f".format(ratio)}x", "The ratio did not cross PocketCheck's 100x warning threshold.", poolData)
+                ratio > 100 -> add(-8, EvidenceStatus.RISK, "Solana FDV vs liquidity", "${ratio.toInt()}x", "Solana FDV ${fmtUsd(fdv)} / liquidity credited for scoring ${fmtUsd(liq)} = ${ratio.toInt()}x (reported reserve ${fmtUsd(pool.reserveUsd)}), so large trades may move the price.", poolData)
+                ratio < 10 -> add(3, EvidenceStatus.NORMAL, "Solana FDV vs liquidity", "${"%.1f".format(ratio)}x", "Solana FDV ${fmtUsd(fdv)} / liquidity credited for scoring ${fmtUsd(liq)} is below 10x (reported reserve ${fmtUsd(pool.reserveUsd)}).", poolData)
+                else -> add(0, EvidenceStatus.NORMAL, "Solana FDV vs liquidity", "${"%.1f".format(ratio)}x", "Solana FDV ${fmtUsd(fdv)} / liquidity credited for scoring ${fmtUsd(liq)} did not cross the 100x warning threshold (reported reserve ${fmtUsd(pool.reserveUsd)}).", poolData)
             }
         }
     }
@@ -907,26 +1008,32 @@ fun scoreToken(r: TokenReport): RiskResult {
     val criticalUnknown = evidence.count { it.status == EvidenceStatus.UNKNOWN && it.title in criticalTitles }
     val unknownCount = evidence.count { it.status == EvidenceStatus.UNKNOWN }
     val riskCount = evidence.count { it.status == EvidenceStatus.RISK }
-    // Any critical unknown caps below "perfect"; more unknowns cap harder.
-    if (criticalUnknown >= 1) score = minOf(score, 79)
+    // Any critical unknown caps below the green band (>=75); more unknowns
+    // cap harder. Even non-critical unknowns cap the top: 100 requires
+    // complete evidence (F03/F04).
+    if (criticalUnknown >= 1) score = minOf(score, 74)
     if (criticalUnknown >= 2) score = minOf(score, 69)
     if (criticalUnknown >= 3) score = minOf(score, 59)
     if (criticalUnknown >= 4) score = minOf(score, 49)
-    if (unknownCount >= 4) score = minOf(score, 74)
-    if (unknownCount >= 6) score = minOf(score, 54)
+    score = minOf(score, unknownScoreCap(unknownCount))
     if (r.topPool == null && r.poolsFetchFailed) score = minOf(score, 59)
     if (r.topPool == null && !r.poolsFetchFailed) score = minOf(score, 54)
     val mintActive = r.mintAuthority.equals("yes", true)
     val freezeActive = r.freezeAuthority.equals("yes", true)
     if (mintActive && freezeActive) score = minOf(score, 39)
     else if (mintActive || freezeActive) score = minOf(score, 54)
-    if (top10Pct != null && top10Pct >= 60) score = minOf(score, 54)
-    if (top10Pct != null && top10Pct > 80) score = minOf(score, 44)
+    // Smooth concentration cap: no 35-point cliff at exactly 60% (F07).
+    if (top10Pct != null) score = minOf(score, top10ScoreCap(top10Pct))
     // Developer concentration caps.
     if (devHoldingPct != null && devHoldingPct > 60) score = minOf(score, 39)
     else if (devHoldingPct != null && devHoldingPct > 40) score = minOf(score, 49)
     else if (devHoldingPct != null && devHoldingPct > 20) score = minOf(score, 64)
     else if (devHoldingPct != null && devHoldingPct > 10) score = minOf(score, 74)
+    // Extreme 24h crash / pump and a near-zero GT Score can never look
+    // solid, however perfect everything else is (F05/F08).
+    val change24 = r.topPool?.change24h.validChangeOrNull()
+    if (change24 != null && !r.poolIsQuote) score = minOf(score, priceChangeScoreCap(change24))
+    if (gtScore != null) score = minOf(score, gtScoreCap(gtScore))
     // Explicit risk signals can never hide behind positive overflow.
     if (riskCount >= 1) score = minOf(score, 89)
     if (riskCount >= 2) score = minOf(score, 79)
@@ -1009,7 +1116,15 @@ fun fmtPct(v: Double): String {
     else (if (v > 0) "+" else "") + rounded + "%"
 }
 // Share of supply: never signed (fmtPct is for price moves).
-fun fmtShare(v: Double): String = if (!v.isFinite()) "—" else "%.1f".format(v) + "%"
+fun fmtShare(v: Double): String = when {
+    !v.isFinite() -> "—"
+    v > 0 && v < 0.05 -> "<0.1%"
+    // Near a scoring threshold, one decimal would hide which side it is on
+    // (59.99% must not display as 60.0%): show two decimals there (F07/F15).
+    listOf(10.0, 20.0, 40.0, 60.0, 80.0).any { kotlin.math.abs(v - it) < 0.1 } ->
+        "%.2f".format(v) + "%"
+    else -> "%.1f".format(v) + "%"
+}
 fun fmtCount(v: Long): String = when {
     v >= 1_000_000 -> "%.1fM".format(v / 1e6)
     v >= 1_000 -> "%.1fK".format(v / 1e3)

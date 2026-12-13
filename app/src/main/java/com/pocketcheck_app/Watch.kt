@@ -25,7 +25,36 @@ data class WatchItem(
     val lastScore: Int?,
     val alertPct: Double = 10.0,
     val poolAddress: String? = null,
+    // Unknown-check count behind lastScore, so a later score computed from
+    // thinner data is not mistaken for new risk (F19).
+    val lastUnknownCount: Int = 0,
 )
+
+// Pure decision for a background re-check (F19), unit-tested.
+internal data class WatchScoreDecision(
+    val notifyRiskDrop: Boolean,
+    val notifyChecksUnavailable: Boolean,
+    val updateBaseline: Boolean,
+)
+
+internal fun watchScoreDecision(
+    oldScore: Int?, newScore: Int, unknownCount: Int, criticalUnknown: Int,
+    lastUnknownCount: Int,
+): WatchScoreDecision {
+    if (oldScore == null) return WatchScoreDecision(false, false, true)
+    val dropped = newScore <= oldScore - 15
+    return if (unknownCount > lastUnknownCount) {
+        // Coverage got worse: the drop may be missing data, not new risk.
+        // Do not overwrite the trusted baseline with a thinner-data score.
+        WatchScoreDecision(
+            notifyRiskDrop = false,
+            notifyChecksUnavailable = dropped && criticalUnknown > 0,
+            updateBaseline = false,
+        )
+    } else {
+        WatchScoreDecision(notifyRiskDrop = dropped, notifyChecksUnavailable = false, updateBaseline = true)
+    }
+}
 
 object WatchStore {
     private val lock = Any()
@@ -46,6 +75,7 @@ object WatchStore {
                 lastScore = if (o.has("lastScore") && !o.isNull("lastScore")) o.getInt("lastScore") else null,
                 alertPct = o.optDouble("alertPct", 10.0),
                 poolAddress = o.optString("poolAddress").takeIf { it.isNotBlank() },
+                lastUnknownCount = o.optInt("lastUnknownCount", 0),
             )
         } catch (e: Exception) { null } }
     }
@@ -61,6 +91,7 @@ object WatchStore {
                 it.lastScore?.let { s -> put("lastScore", s) }
                 put("alertPct", it.alertPct)
                 it.poolAddress?.let { pa -> put("poolAddress", pa) }
+                put("lastUnknownCount", it.lastUnknownCount)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -111,7 +142,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
                 if (oldPrice != null && newPrice != null && oldPrice > 0) {
                     val move = (newPrice - oldPrice) / oldPrice * 100
                     if (abs(move) >= item.alertPct) {
-                        notify(item.address,
+                        notify(item.address, item.poolAddress,
                             "${item.symbol} moved ${fmtPct(move)}",
                             "Now ${fmtUsd(newPrice)} · PocketCheck score ${risk.score}/100. Tap to re-check before you act."
                         )
@@ -119,13 +150,25 @@ class WatchWorker(context: Context, params: WorkerParameters) :
                 }
                 val oldScore = item.lastScore
                 val unknownCount = risk.evidence.count { it.status == EvidenceStatus.UNKNOWN }
-                if (oldScore != null && unknownCount < 6 && risk.score <= oldScore - 15) {
-                    notify(item.address,
+                val criticalTitles = setOf("Mint authority", "Freeze authority", "Honeypot check", "Developer holding", "Top 10 holders", "Token extensions")
+                val criticalUnknown = risk.evidence.count { it.status == EvidenceStatus.UNKNOWN && it.title in criticalTitles }
+                val decision = watchScoreDecision(oldScore, risk.score, unknownCount, criticalUnknown, item.lastUnknownCount)
+                if (decision.notifyRiskDrop) {
+                    notify(item.address, item.poolAddress,
                         "${item.symbol} risk score dropped",
                         "Score ${oldScore} → ${risk.score}. ${risk.verdict}"
                     )
+                } else if (decision.notifyChecksUnavailable) {
+                    notify(item.address, item.poolAddress,
+                        "${item.symbol}: some safety checks became unavailable",
+                        "Score ${oldScore} → ${risk.score}, but $criticalUnknown critical check(s) could not be loaded. This may be missing data, not new risk. Tap to re-check."
+                    )
                 }
-                item.copy(lastPrice = newPrice ?: item.lastPrice, lastScore = risk.score)
+                item.copy(
+                    lastPrice = newPrice ?: item.lastPrice,
+                    lastScore = if (decision.updateBaseline) risk.score else item.lastScore,
+                    lastUnknownCount = unknownCount,
+                )
             } catch (e: Exception) {
                 item
             }
@@ -134,7 +177,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
         return Result.success()
     }
 
-    private fun notify(address: String, title: String, text: String) {
+    private fun notify(address: String, poolAddress: String?, title: String, text: String) {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             "pocketcheck_alerts", "PocketCheck alerts",
@@ -144,9 +187,12 @@ class WatchWorker(context: Context, params: WorkerParameters) :
         val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("token_address", address)
+            // Keep the monitored pool so the tap opens the same pool the
+            // alert was computed on (F18).
+            poolAddress?.let { putExtra("pool_address", it) }
         }
         val pending = PendingIntent.getActivity(
-            applicationContext, address.hashCode(), openIntent,
+            applicationContext, (address + (poolAddress ?: "")).hashCode(), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(applicationContext, "pocketcheck_alerts")

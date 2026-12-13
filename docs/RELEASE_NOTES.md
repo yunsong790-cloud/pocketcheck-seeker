@@ -1,3 +1,53 @@
+# PocketCheck v1.1.13 release notes
+
+versionCode 25, versionName 1.1.13. Release publication and demo video are
+separate final steps; README links point at the v1.1.13 release.
+
+APK built: 32,923,975 bytes, SHA-256
+477e58f08da52f0d12c5cad9acbb5d7e0a5546b88909c9ff28cbc6c66fe1b15c,
+76 unit tests passed, 0 failed (Kaggle build v49,
+yunshen123/pocketcheck-apk-build; v48 had 2 test failures, fixed and rerun).
+Test sources are in `app/src/test/java/com/pocketcheck_app/` (13 files,
+including `V1113ReviewFixesTest.kt` covering the new caps/smoothing below);
+run with `./gradlew :app:testDebugUnitTest`. The APK was assembled from the
+same source tree in the same Kaggle run (`:app:assembleRelease`).
+Signing certificate SHA-256 fingerprint:
+50:14:71:6D:52:2B:56:0A:6E:54:F3:10:3F:F2:70:0D:34:2B:02:F8:77:15:1E:05:27:A9:52:0E:A8:23:7A:40
+(appended to the identity worker; old fingerprints retained, 14 total,
+verified live in assetlinks.json).
+
+v1.1.13 fixes (GPT v1.1.12 review, reasonable items F02-F27 + F29):
+- Scoring credibility: one critical UNKNOWN caps at 74 (never green);
+  unknown-count ceiling 94/89/84/74/54 (100 needs complete evidence);
+  24h crash caps smoothly (-40%->74, -80%->54), pump >100% caps at 74;
+  zero/near-zero sells earn no credit and are flagged; Top-10 ceiling is
+  smooth (40%->89, 50%->74, 60%->54, no 60% cliff); GT Score near 0 caps
+  smoothly (GT 0->54).
+- Token age is always an "at least" lower bound with a named source
+  (signature history never proves creation); liquidity credited for scoring
+  is disclosed whenever below the reported reserve, including FDV evidence.
+- Query state: clearing/editing during a check invalidates the request and
+  re-enables the button; notification taps keep the monitored pool;
+  background score-drop alerts distinguish missing data from new risk and
+  do not overwrite the baseline with thinner data.
+- Holdings: found/priced/value-unknown coverage shown; at most 50 quoted
+  (largest quantities first) with progress, never claimed as a full-wallet
+  top 10 when unquoted holdings remain.
+- Share card shows shortened mint (and pool) address; extension wording
+  distinguishes configuration presence from confirmed effect; invalid
+  price changes (<-100%) are UNKNOWN on every screen.
+- Performance: info/pools/mint fetched in parallel; token-age walk is
+  time-budgeted, cached, skipped when the oldest pool already proves
+  >180d, and lighter for home badges.
+- Docs: v1.1.12 real-device results recorded in VERIFICATION.md.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key.
+Not verified: v1.1.13 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.12 release notes
 
 versionCode 24, versionName 1.1.12. Release publication and demo video are

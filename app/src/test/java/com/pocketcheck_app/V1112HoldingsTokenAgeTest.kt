@@ -20,9 +20,14 @@ class V1112HoldingsTokenAgeTest {
     }
 
     @Test fun resolveTokenAgeExactAndLowerBound() {
-        assertEquals(TokenAge(400.0, true), resolveTokenAge(400.0, true, 200.0))
-        assertEquals(TokenAge(200.0, false), resolveTokenAge(3.0, false, 200.0))
-        assertEquals(TokenAge(3.0, false), resolveTokenAge(3.0, false, null))
+        // v1.1.13 (F09/F10): signature history never proves creation, so the
+        // result is always an "at least" lower bound with a named source.
+        val a = resolveTokenAge(400.0, true, 200.0)!!
+        assertEquals(400.0, a.days, 0.001); assertEquals(false, a.exact)
+        val b = resolveTokenAge(3.0, false, 200.0)!!
+        assertEquals(200.0, b.days, 0.001); assertEquals(false, b.exact)
+        val c = resolveTokenAge(3.0, false, null)!!
+        assertEquals(3.0, c.days, 0.001); assertEquals(false, c.exact)
         assertNull(resolveTokenAge(null, false, null))
         assertNull(resolveTokenAge(-1.0, true, null))
     }
