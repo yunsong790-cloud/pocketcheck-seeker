@@ -1,54 +1,41 @@
-# PocketCheck v1.1.10 release notes
+# PocketCheck v1.1.11 release notes
 
-> v1.1.10 fixes a v1.1.9 startup crash: `String?.toFiniteDoubleOrNull()` called itself recursively (StackOverflow when trending pools loaded). It now delegates to `toDoubleOrNull()`. Regression test: ParseNumberTest. 52 unit tests passed. Real-device validation pending.
+versionCode 23, versionName 1.1.11. Release publication and demo video are
+separate final steps; README links point at the v1.1.11 release.
 
+APK built: 32,907,591 bytes, SHA-256
+853d128da6bd0b79a02ea924dc9f4ff0d5aead1876e25b024fb7212e0207b671,
+60 unit tests passed, 0 failed (Kaggle build v44).
+Signing certificate SHA-256 fingerprint:
+E1:65:17:F4:68:4D:0E:9B:09:95:49:78:63:E2:69:EA:DF:1D:BF:9F:C2:EF:43:FA:99:AF:01:0E:AF:7D:67:61
+(appended to the identity worker; old fingerprints retained, 12 total,
+verified live in assetlinks.json).
 
-Release pending publication. versionCode 22, versionName 1.1.10.
-APK/video links in README point at v1.1.10
-(https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.10);
-the v1.1.10 APK is built (32,891,207 bytes, SHA-256 589d49b5a992a707ce98705fc4a87b2d58dfd1805ff73b8f696925dbc9809edf, 52 unit tests passed) but the Release is not published yet.
+Third-round three-model review fixes (reasonable items):
+- Single critical unknown caps at 79 (extensions now critical); explicit
+  risk signals cap (1/2/3+ -> 89/79/69); developer holding caps
+  (>20/40/60% -> 64/49/39); top-10 at exactly 60% caps.
+- Verdict band always matches score band; full plain-English reason shown
+  on report first screen and share card, with checks-available coverage.
+- Home badges keyed by pool address, shown incrementally; SOL price no
+  longer blocks Trending; malformed trending entries skipped individually.
+- Missing buy/sell counts are UNKNOWN, never zero; out-of-range business
+  values (negative %, GT>100, negative FDV, future pool) are UNKNOWN.
+- Reserve/volume discount is continuous (no 100x cliff); unknown volume
+  is not zero volume; malformed pools response is a fetch failure, not
+  "no pool"; tapped pool missing from list is disclosed in the report.
+- Mint/freeze authority read from the on-chain mint account when readable;
+  Token-2022 missing extensions array is UNKNOWN; inert extension configs
+  (0 fee, null hook/delegate) are not flagged; pausable/mint-close added.
+- Camera scanner releases camera + ML Kit scanner on close.
+- Wallet switch cancels holdings job; unparsed holding accounts make the
+  list incomplete; holdings wording is by token quantity, not value.
+- Editing the address invalidates the old report; repeat share of the same
+  address re-triggers; watchlist stores pool address and background merge
+  preserves user edits; OHLCV chart uses timestamps (last ~24h only).
+- Docs unified: one verification status, no contradictory test counts.
 
-Fixes from the morning audit + real-device findings:
-
-- **Score saturation caps.** Points can no longer outvote red flags:
-  mint+freeze authority both active caps at 39 (was able to reach ~95);
-  a single active authority caps at 54; top-10 holders over 60% caps at 54
-  (over 80%: 44); two critical unknowns cap at 74 (never 100 / never
-  "Looks solid"), three at 59, four at 49. The liquidity ceiling is now a
-  smooth log scale ($1K→39, $10K→54, $50K→69, $250K→84, $2M→100) with no
-  $10K cliff, and liquidity points are smoothed the same way. Home badges
-  use the same capped score.
-- **Holdings health check is mainnet.** It reads mainnet token accounts via
-  `getTokenAccountsByOwner` for both classic SPL and Token-2022 programs,
-  merges duplicate mints, scores each holding, labels partial RPC failure
-  as incomplete, and shows an honest empty state. The Devnet SOL balance is
-  labeled separately.
-- **Quote-pool chart.** When the selected pool quotes the checked token,
-  the 24h chart is replaced with an explanation instead of drawing the
-  other token's price.
-- **Launcher icon.** Owner artwork re-centered inside the adaptive-icon
-  safe zone (~66%, deep-blue background); legacy mipmap densities
-  regenerated. Preview with circle/rounded crops: `docs/icon-preview-v119.png`.
-- **Badge wording.** "Risk N" is now "Score N" (higher = safer) on trending
-  pools and holdings.
-- **Token extensions.** `getAccountInfo` results are validated by account
-  owner/program and parsed type: only a real mint owned by a token program
-  can prove "no extensions"; a token account or other account is unknown.
-  Evidence label shortened to "Token extensions" with a fixed-width value
-  column so rows no longer fold awkwardly.
-- **Same-pool consistency.** Tapping a trending pool pins badge scoring and
-  the result page to that exact pool, so buys/sells and 24h change match;
-  the badge is only shown when the scored pool is the displayed pool.
-- **Share card.** The PNG share intent now carries `image/png` plus a
-  ClipData read grant through the chooser, so receiving apps can open and
-  thumbnail the image instead of showing a "?" placeholder.
-- **P1 hardening.** Shared-text address extraction no longer truncates a
-  long base58 signature into a fake address; badge/holdings scoring is
-  limited to 4 concurrent requests; NaN/Infinity inputs are treated as
-  unknown everywhere (scoring and formatting); fallback-pool reserves are
-  discounted (credited at most 5x 24h volume), never counted in full.
-
-Unit tests: 50 defined (16 new counterexamples in `V119FixesTest`);
-v1.1.10 tests have not been run yet in this change.
-Not yet verified: v1.1.10 build, real-device run (icon, mainnet holdings,
-badges, chart, share card), physical Seeker Seed Vault, notification tap.
+Not changed (recorded): debug signing for hackathon installability,
+rule-based score weights (not calibrated), GT Score weight.
+Not verified: v1.1.11 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.

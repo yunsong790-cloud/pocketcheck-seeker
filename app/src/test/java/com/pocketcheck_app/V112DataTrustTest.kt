@@ -20,7 +20,7 @@ class V112DataTrustTest {
 
     @Test fun allUnknownIsInsufficientData() {
         val r = scoreToken(report())
-        assertTrue(r.verdict.startsWith("Insufficient data"))
+        assertTrue(r.verdict.contains("insufficient data", true))
         assertTrue(r.score <= 60)
     }
 

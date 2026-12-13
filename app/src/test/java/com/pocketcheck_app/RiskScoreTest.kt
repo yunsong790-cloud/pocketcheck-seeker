@@ -14,7 +14,7 @@ class RiskScoreTest {
         gtScore = gt, gtVerified = verified,
         holdersCount = 100_000, top10Pct = top10,
         mintAuthority = mint, freezeAuthority = freeze,
-        isHoneypot = "no", devHoldingPct = null,
+        isHoneypot = "no", devHoldingPct = 0.0,
         priceUsd = 1.0, fdvUsd = 10_000_000.0, marketCapUsd = 10_000_000.0,
         topPool = Pool(
             name = "TST / SOL", address = "pool", baseToken = "x",
@@ -23,6 +23,7 @@ class RiskScoreTest {
             createdAt = "2024-01-01T00:00:00Z",
             buys1h = 60, sells1h = 40, dex = "raydium",
         ),
+        tokenExtensions = emptyList(),
     )
 
     @Test fun solidTokenScoresHigh() {

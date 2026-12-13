@@ -24,9 +24,11 @@ data class WatchItem(
     val lastPrice: Double?,
     val lastScore: Int?,
     val alertPct: Double = 10.0,
+    val poolAddress: String? = null,
 )
 
 object WatchStore {
+    private val lock = Any()
     private const val PREFS = "pocketcheck_watch"
     private const val KEY = "items"
 
@@ -43,6 +45,7 @@ object WatchStore {
                 lastPrice = if (o.has("lastPrice") && !o.isNull("lastPrice")) o.getDouble("lastPrice") else null,
                 lastScore = if (o.has("lastScore") && !o.isNull("lastScore")) o.getInt("lastScore") else null,
                 alertPct = o.optDouble("alertPct", 10.0),
+                poolAddress = o.optString("poolAddress").takeIf { it.isNotBlank() },
             )
         } catch (e: Exception) { null } }
     }
@@ -57,22 +60,35 @@ object WatchStore {
                 it.lastPrice?.let { p -> put("lastPrice", p) }
                 it.lastScore?.let { s -> put("lastScore", s) }
                 put("alertPct", it.alertPct)
+                it.poolAddress?.let { pa -> put("poolAddress", pa) }
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, arr.toString()).apply()
     }
 
-    fun upsert(context: Context, item: WatchItem): List<WatchItem> {
+    fun upsert(context: Context, item: WatchItem): List<WatchItem> = synchronized(lock) {
         val items = load(context).filter { it.address != item.address } + item
         save(context, items)
-        return items
+        items
     }
 
-    fun remove(context: Context, address: String): List<WatchItem> {
+    fun remove(context: Context, address: String): List<WatchItem> = synchronized(lock) {
         val items = load(context).filter { it.address != address }
         save(context, items)
-        return items
+        items
+    }
+
+    // Merge background results into the CURRENT list: user adds/removes made
+    // during the background check are preserved.
+    fun mergeBackground(context: Context, updated: List<WatchItem>): List<WatchItem> = synchronized(lock) {
+        val byAddr = updated.associateBy { it.address }
+        val merged = load(context).map { current ->
+            val u = byAddr[current.address]
+            if (u != null && u.poolAddress == current.poolAddress) u else current
+        }
+        save(context, merged)
+        merged
     }
 }
 
@@ -87,8 +103,8 @@ class WatchWorker(context: Context, params: WorkerParameters) :
         if (items.isEmpty()) return Result.success()
         val updated = items.map { item ->
             try {
-                val report = Api.tokenReport(item.address)
-                if (report.poolsFetchFailed) return@map item
+                val report = Api.tokenReport(item.address, item.poolAddress)
+                if (report.poolsFetchFailed || report.requestedPoolUnavailable) return@map item
                 val risk = scoreToken(report)
                 val oldPrice = item.lastPrice
                 val newPrice = report.priceUsd
@@ -114,7 +130,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
                 item
             }
         }
-        WatchStore.save(applicationContext, updated)
+        WatchStore.mergeBackground(applicationContext, updated)
         return Result.success()
     }
 
@@ -143,7 +159,7 @@ class WatchWorker(context: Context, params: WorkerParameters) :
             .build()
         try {
             NotificationManagerCompat.from(applicationContext)
-                .notify(title.hashCode(), notification)
+                .notify((address + title).hashCode(), notification)
         } catch (e: SecurityException) {
             // Notification permission not granted yet; alerts start once it is.
         }

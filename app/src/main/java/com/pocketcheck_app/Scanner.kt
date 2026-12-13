@@ -337,9 +337,17 @@ private fun CameraPreview(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val disposed = remember { AtomicBoolean(false) }
+    var providerRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var scannerRef by remember { mutableStateOf<com.google.mlkit.vision.barcode.BarcodeScanner?>(null) }
 
     DisposableEffect(Unit) {
-        onDispose { executor.shutdown() }
+        onDispose {
+            disposed.set(true)
+            try { providerRef?.unbindAll() } catch (_: Exception) {}
+            try { scannerRef?.close() } catch (_: Exception) {}
+            executor.shutdown()
+        }
     }
 
     AndroidView(
@@ -351,8 +359,10 @@ private fun CameraPreview(
             }
             val providerFuture = ProcessCameraProvider.getInstance(ctx)
             providerFuture.addListener({
+                if (disposed.get()) return@addListener
                 try {
                     val provider = providerFuture.get()
+                    providerRef = provider
                     val preview = Preview.Builder().build().also {
                         it.surfaceProvider = previewView.surfaceProvider
                     }
@@ -361,6 +371,7 @@ private fun CameraPreview(
                             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
                             .build()
                     )
+                    scannerRef = scanner
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
@@ -383,6 +394,7 @@ private fun CameraPreview(
                             proxy.close()
                         }
                     }
+                    if (disposed.get()) { scanner.close(); return@addListener }
                     provider.unbindAll()
                     provider.bindToLifecycle(
                         lifecycleOwner,

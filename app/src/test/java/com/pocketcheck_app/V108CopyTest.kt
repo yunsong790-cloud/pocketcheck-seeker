@@ -39,7 +39,7 @@ class V108CopyTest {
 
     @Test fun marketCapScopeIsLabeled() {
         assertEquals(
-            "$0.9974  ·  MCap $69.57B (reported)",
+            "$0.9974  ·  Reported market cap $69.57B  ·  Solana FDV $8.49B",
             marketScopeLine(0.9974, 69_570_000_000.0, 8_490_000_000.0),
         )
         assertEquals(
