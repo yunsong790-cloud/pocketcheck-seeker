@@ -1431,7 +1431,7 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
     var items by remember { mutableStateOf(WatchStore.load(context)) }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -1578,7 +1578,7 @@ fun WalletScreen(
     }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp),
+        contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       item { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

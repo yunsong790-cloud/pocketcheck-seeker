@@ -1,7 +1,7 @@
-# PocketCheck v1.1.20 release notes
+# PocketCheck v1.1.21 release notes
 
-versionCode 32, versionName 1.1.20. Release publication and demo video are
-separate final steps; README links point at the v1.1.20 release.
+versionCode 33, versionName 1.1.21. Release publication and demo video are
+separate final steps; README links point at the v1.1.21 release.
 
 APK built: 32,944,243 bytes, SHA-256
 2bde95a2cfeb364146ce9b272e08185230d5d5dba6fa371327eb21d441f30270,
@@ -12,7 +12,7 @@ Signing certificate SHA-256 fingerprint:
 (appended to the identity worker; old fingerprints retained, 22 total,
 verified live in assetlinks.json).
 
-v1.1.20 Gemini polish (zero big changes, visual + one summary sentence;
+v1.1.21 Gemini polish (zero big changes, visual + one summary sentence;
 no scoring changes):
 - Score ring: faint same-color halo under a gradient arc with round caps
   (StrokeCap.Round) — a risk gauge, not a plain progress ring.
@@ -35,7 +35,7 @@ no scoring changes):
 Not done in this version (separate final steps / decisions): GitHub Release,
 demo video, Superteam submission update, formal release signing key,
 launcher-icon artwork change.
-Not verified: v1.1.20 on device/emulator, physical Seeker Seed Vault,
+Not verified: v1.1.21 on device/emulator, physical Seeker Seed Vault,
 notification tap, non-empty mainnet holdings on device.
 
 ---
