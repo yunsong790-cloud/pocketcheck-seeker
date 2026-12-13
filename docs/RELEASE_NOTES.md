@@ -1,3 +1,29 @@
+# PocketCheck v1.1.16 release notes
+
+versionCode 28, versionName 1.1.16. Release publication and demo video are
+separate final steps; README links point at the v1.1.16 release.
+
+APK built: 32,923,975 bytes, SHA-256
+7f0c36234df260c6dd55a47518a6dd7106be78fa8d37b5eaf0aeae072b5ca651,
+77 unit tests passed, 0 failed (Kaggle build v52,
+yunshen123/pocketcheck-apk-build).
+Signing certificate SHA-256 fingerprint:
+DA:EB:DD:8C:E4:E5:0F:0B:E7:8D:49:0F:05:8D:5C:75:75:B6:8A:C8:7D:91:25:9A:63:59:EC:21:D1:90:06:71
+(appended to the identity worker; old fingerprints retained, 17 total,
+verified live in assetlinks.json).
+
+v1.1.16 per-tab icon identity (visual only, no logic changes):
+- Large empty-state icons now have distinct theme colors: Check = blue
+  gradient (shield), Watch = orange gradient (bell), Wallet = violet
+  gradient (wallet), each with a matching ring; home keeps blue-violet.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key.
+Not verified: v1.1.16 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.15 release notes
 
 versionCode 27, versionName 1.1.15. Release publication and demo video are

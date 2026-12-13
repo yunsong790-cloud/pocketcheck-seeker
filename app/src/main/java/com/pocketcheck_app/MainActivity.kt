@@ -86,6 +86,15 @@ import com.pocketcheck_app.ui.theme.MintBorder
 import com.pocketcheck_app.ui.theme.AccentBlue
 import com.pocketcheck_app.ui.theme.AccentDeepViolet
 import com.pocketcheck_app.ui.theme.AccentViolet
+import com.pocketcheck_app.ui.theme.CheckIconEnd
+import com.pocketcheck_app.ui.theme.CheckIconMid
+import com.pocketcheck_app.ui.theme.CheckIconStart
+import com.pocketcheck_app.ui.theme.WalletIconEnd
+import com.pocketcheck_app.ui.theme.WalletIconMid
+import com.pocketcheck_app.ui.theme.WalletIconStart
+import com.pocketcheck_app.ui.theme.WatchIconEnd
+import com.pocketcheck_app.ui.theme.WatchIconMid
+import com.pocketcheck_app.ui.theme.WatchIconStart
 import com.pocketcheck_app.ui.theme.GlassBorder
 import com.pocketcheck_app.ui.theme.GlassSurface
 import com.pocketcheck_app.ui.theme.MintBackground
@@ -835,7 +844,7 @@ private fun CheckGuide() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(AccentBlue.copy(alpha = 0.85f), AccentViolet, AccentDeepViolet))),
+            Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(CheckIconStart, CheckIconMid, CheckIconEnd))).border(1.5.dp, CheckIconStart.copy(alpha = 0.65f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
@@ -1330,7 +1339,7 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(AccentBlue.copy(alpha = 0.85f), AccentViolet, AccentDeepViolet))),
+                    Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(WatchIconStart, WatchIconMid, WatchIconEnd))).border(1.5.dp, WatchIconStart.copy(alpha = 0.65f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
@@ -1454,7 +1463,7 @@ fun WalletScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
         Box(
-            Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(AccentBlue.copy(alpha = 0.85f), AccentViolet, AccentDeepViolet))),
+            Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(WalletIconStart, WalletIconMid, WalletIconEnd))).border(1.5.dp, WalletIconStart.copy(alpha = 0.65f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
