@@ -1,6 +1,7 @@
 package com.pocketcheck_app
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -105,6 +106,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class MainActivity : ComponentActivity() {
     private val sharedAddress = mutableStateOf<String?>(null)
@@ -159,6 +162,7 @@ fun PocketCheckApp(
 ) {
     var tab by remember { mutableStateOf(if (initialCheckAddress.isNullOrBlank()) Tab.HOME else Tab.CHECK) }
     var checkAddress by remember { mutableStateOf(initialCheckAddress) }
+    var checkPoolAddress by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
     LaunchedEffect(initialCheckAddress) {
         if (!initialCheckAddress.isNullOrBlank()) {
@@ -172,6 +176,7 @@ fun PocketCheckApp(
             onFound = { addr ->
                 scanning = false
                 checkAddress = addr
+                checkPoolAddress = null
                 tab = Tab.CHECK
             },
             onClose = { scanning = false }
@@ -218,19 +223,24 @@ fun PocketCheckApp(
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     Tab.HOME -> HomeScreen(
-                        onPoolClick = { addr -> checkAddress = addr; tab = Tab.CHECK },
+                        onPoolClick = { addr, poolAddr ->
+                            checkAddress = addr; checkPoolAddress = poolAddr; tab = Tab.CHECK
+                        },
                         onScan = { scanning = true },
                         onPaste = { tab = Tab.CHECK },
                     )
                     Tab.CHECK -> CheckScreen(
                         initialAddress = checkAddress,
+                        initialPoolAddress = checkPoolAddress,
                         onScan = { scanning = true },
                     )
                     Tab.WATCH -> WatchScreen(
-                        onOpen = { addr -> checkAddress = addr; tab = Tab.CHECK },
+                        onOpen = { addr -> checkAddress = addr; checkPoolAddress = null; tab = Tab.CHECK },
                         onCheckTab = { tab = Tab.CHECK },
                     )
-                    Tab.WALLET -> WalletScreen(wallet, onConnect, onSign, onDisconnect) { addr -> checkAddress = addr; tab = Tab.CHECK }
+                    Tab.WALLET -> WalletScreen(wallet, onConnect, onSign, onDisconnect) { addr ->
+                        checkAddress = addr; checkPoolAddress = null; tab = Tab.CHECK
+                    }
                 }
             }
         }
@@ -310,7 +320,7 @@ internal fun fmtAgeCompact(days: Double?): String = when {
 }
 
 @Composable
-fun HomeScreen(onPoolClick: (String) -> Unit, onScan: () -> Unit, onPaste: () -> Unit) {
+fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPaste: () -> Unit) {
     var pools by remember { mutableStateOf<List<Pool>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var solPrice by remember { mutableStateOf<Double?>(null) }
@@ -324,14 +334,25 @@ fun HomeScreen(onPoolClick: (String) -> Unit, onScan: () -> Unit, onPaste: () ->
                 solPrice = Api.solPriceUsd()
                 val loaded = Api.trendingPools()
                 pools = loaded
-                // Risk badges load after the list, never blocking it.
+                // Score badges load after the list, never blocking it, at most
+                // 4 at a time so the data service is not hammered. Each badge
+                // is scored on the exact trending pool shown, and only shown
+                // when that pool is the one that was scored — otherwise the
+                // badge would describe a different pool than the card.
                 scope.launch {
-                    val targets = loaded.take(8).map { it.baseToken }.distinct()
+                    val targets = loaded.take(8).distinctBy { it.baseToken }
+                    val gate = Semaphore(4)
                     coroutineScope {
-                        targets.map { addr ->
+                        targets.map { pool ->
                             async {
-                                try { addr to scoreToken(Api.tokenReport(addr)).score }
-                                catch (e: Exception) { null }
+                                gate.withPermit {
+                                    try {
+                                        val report = Api.tokenReport(pool.baseToken, pool.address)
+                                        if (report.topPool?.address == pool.address) {
+                                            pool.baseToken to scoreToken(report).score
+                                        } else null
+                                    } catch (e: Exception) { null }
+                                }
                             }
                         }.awaitAll().filterNotNull().forEach { (addr, sc) ->
                             riskScores = riskScores + (addr to sc)
@@ -415,7 +436,7 @@ fun HomeScreen(onPoolClick: (String) -> Unit, onScan: () -> Unit, onPaste: () ->
                 }
             }
             Text(
-                "24h change · Tap a pool to check its token.",
+                "24h change · Score = safety, higher is safer · Tap a pool to check its token.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MintTextMuted,
             )
@@ -438,7 +459,7 @@ fun HomeScreen(onPoolClick: (String) -> Unit, onScan: () -> Unit, onPaste: () ->
                     }
                 }
             }
-            else -> items(pools!!) { pool -> PoolCard(pool, riskScores[pool.baseToken]) { onPoolClick(pool.baseToken) } }
+            else -> items(pools!!) { pool -> PoolCard(pool, riskScores[pool.baseToken]) { onPoolClick(pool.baseToken, pool.address) } }
         }
         item {
             Text(
@@ -466,7 +487,7 @@ private fun PoolCard(pool: Pool, riskScore: Int? = null, onClick: () -> Unit) {
                 riskScore?.let { sc ->
                     val c = when { sc >= 75 -> MintPositive; sc >= 55 -> MintWarning; sc >= 35 -> Color(0xFFFF9E57); else -> MintNegative }
                     Surface(shape = CircleShape, color = c.copy(alpha = 0.14f)) {
-                        Text("Risk $sc", color = c, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                        Text("Score $sc", color = c, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                     Spacer(Modifier.width(6.dp))
@@ -532,7 +553,7 @@ private fun PoolCard(pool: Pool, riskScore: Int? = null, onClick: () -> Unit) {
 }
 
 @Composable
-fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
+fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, onScan: () -> Unit) {
     val context = LocalContext.current
     var input by remember { mutableStateOf(initialAddress ?: "") }
     var report by remember { mutableStateOf<TokenReport?>(null) }
@@ -547,7 +568,7 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
         ActivityResultContracts.RequestPermission()
     ) { granted -> notifDenied = !granted }
 
-    fun check(raw: String) {
+    fun check(raw: String, preferredPoolAddress: String? = null) {
         if (raw.isBlank()) {
             inputHint = "Paste a token address first, or tap Scan QR."
             return
@@ -566,7 +587,7 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
         val seq = ++checkSeq
         scope.launch {
             try {
-                val result = Api.tokenReport(address)
+                val result = Api.tokenReport(address, preferredPoolAddress)
                 if (seq == checkSeq) report = result
             } catch (e: Api.ApiException) {
                 if (seq != checkSeq) return@launch
@@ -583,8 +604,8 @@ fun CheckScreen(initialAddress: String?, onScan: () -> Unit) {
         }
     }
 
-    LaunchedEffect(initialAddress) {
-        if (!initialAddress.isNullOrBlank()) check(initialAddress)
+    LaunchedEffect(initialAddress, initialPoolAddress) {
+        if (!initialAddress.isNullOrBlank()) check(initialAddress, initialPoolAddress)
     }
 
     LazyColumn(
@@ -848,12 +869,16 @@ private fun EvidenceSection(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f),
                             )
+                            Spacer(Modifier.width(10.dp))
                             Text(
                                 item.value,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                 color = color,
                                 fontWeight = FontWeight.Medium,
-                                maxLines = 1,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 150.dp),
                             )
                         }
                         Text(item.explanation, style = MaterialTheme.typography.bodySmall, color = MintTextSecondary)
@@ -985,6 +1010,12 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MintTextSecondary,
                     )
+                    Text(
+                        if (r.poolIsQuote) "1h buys/sells and 24h change belong to the other token in this pool, so they are not shown."
+                        else "1h: ${p.buys1h.coerceAtLeast(0)} buys / ${p.sells1h.coerceAtLeast(0)} sells in this pool.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MintTextMuted,
+                    )
                     Row(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text("Liquidity", style = MaterialTheme.typography.bodySmall, color = MintTextMuted, maxLines = 1)
@@ -1024,11 +1055,29 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
 
 @Composable
 private fun SparklineCard(r: TokenReport) {
-    var closes by remember(r.address) { mutableStateOf<List<Double>>(emptyList()) }
-    LaunchedEffect(r.address) {
-        closes = r.topPool?.address?.let { Api.poolOhlcvCloses(it) } ?: emptyList()
+    var closes by remember(r.address, r.topPool?.address, r.poolIsQuote) {
+        mutableStateOf<List<Double>>(emptyList())
     }
-    if (closes.size < 2) return // honest hide when OHLCV unavailable
+    LaunchedEffect(r.address, r.topPool?.address, r.poolIsQuote) {
+        // Quote-side pool: OHLCV closes are the OTHER token's price; do not
+        // even fetch them for this token's chart.
+        closes = if (r.poolIsQuote) emptyList()
+        else r.topPool?.address?.let { Api.poolOhlcvCloses(it) } ?: emptyList()
+    }
+    // Quote-side pool: never draw the other token's price; say so plainly.
+    if (r.poolIsQuote) {
+        PocketCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Price, last 24h", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Chart unavailable: the selected pool quotes this token, so its price history belongs to the other token.",
+                    style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
+                )
+            }
+        }
+        return
+    }
+    if (!shouldShowSparkline(r.poolIsQuote, closes.size)) return // honest hide when OHLCV unavailable
     PocketCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Price, last 24h (hourly closes)", style = MaterialTheme.typography.titleSmall)
@@ -1079,13 +1128,21 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
                 val file = File(context.cacheDir, "pocketcheck-result.png")
                 FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                val spec = shareImageSpec()
                 val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
+                    type = spec.mimeType // image/png, matches the .png file
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_TEXT, text)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    // ClipData carries the read grant through the chooser;
+                    // without it receivers cannot open/thumbnail the image
+                    // and show a "?" placeholder instead.
+                    clipData = ClipData.newUri(context.contentResolver, "PocketCheck result", uri)
+                    if (spec.grantReadPermission) addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(send, "Share PocketCheck result"))
+                val chooser = Intent.createChooser(send, "Share PocketCheck result").apply {
+                    if (spec.grantReadPermission) addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(chooser)
             } catch (e: Exception) {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
@@ -1204,13 +1261,19 @@ fun WalletScreen(
     onOpenToken: (String) -> Unit = {},
 ) {
     var balance by remember { mutableStateOf<Double?>(null) }
-    var holdings by remember { mutableStateOf<List<Holding>?>(null) }
+    var holdingsResult by remember { mutableStateOf<HoldingsResult?>(null) }
     var holdingsChecked by remember { mutableStateOf(false) }
     var holdingsLoading by remember { mutableStateOf(false) }
     var holdingScores by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var holdingScoreFailed by remember { mutableStateOf<Set<String>>(emptySet()) }
     val walletScope = rememberCoroutineScope()
     var solPrice by remember { mutableStateOf<Double?>(null) }
     LaunchedEffect(state.address) {
+        // New wallet: never show the previous wallet's holdings or scores.
+        holdingsResult = null
+        holdingsChecked = false
+        holdingScores = emptyMap()
+        holdingScoreFailed = emptySet()
         val addr = state.address
         if (addr != null) {
             balance = Api.solBalance(addr)
@@ -1286,60 +1349,98 @@ fun WalletScreen(
                 onClick = {
                     val addr = state.address ?: return@OutlinedButton
                     holdingsLoading = true
+                    holdingScores = emptyMap()
+                    holdingScoreFailed = emptySet()
                     walletScope.launch {
+                        // Mainnet holdings (real tokens), scored one by one.
                         val found = Api.walletHoldings(addr)
-                        holdings = found
+                        holdingsResult = found
                         holdingsChecked = true
                         holdingsLoading = false
-                        // Score up to 10 holdings, one by one; failures stay unscored.
-                        found?.take(10)?.forEach { h ->
-                            try {
-                                val sc = scoreToken(Api.tokenReport(h.mint)).score
-                                holdingScores = holdingScores + (h.mint to sc)
-                            } catch (e: Exception) { /* leave unscored, shown as — */ }
+                        val gate = Semaphore(4)
+                        coroutineScope {
+                            found?.holdings?.take(10)?.map { h ->
+                                async {
+                                    gate.withPermit {
+                                        try {
+                                            val sc = scoreToken(Api.tokenReport(h.mint)).score
+                                            holdingScores = holdingScores + (h.mint to sc)
+                                        } catch (e: Exception) {
+                                            holdingScoreFailed = holdingScoreFailed + h.mint
+                                        }
+                                    }
+                                }
+                            }?.awaitAll()
                         }
                     }
                 },
                 enabled = !state.isLoading && !holdingsLoading,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(14.dp),
-            ) { Text(if (holdingsLoading) "Checking holdings…" else "Check my holdings") }
+            ) { Text(if (holdingsLoading) "Checking mainnet holdings…" else "Check my holdings (mainnet)") }
             if (holdingsChecked) {
                 PocketCard {
                     Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Holdings health check (devnet)", style = MaterialTheme.typography.titleSmall)
+                        Text("Holdings health check (mainnet)", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Real mainnet tokens in this wallet, each scored. Score = safety, higher is safer. " +
+                                "The SOL balance above is Devnet (test network) and is separate.",
+                            style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
+                        )
+                        val result = holdingsResult
                         when {
-                            holdings == null -> Text(
-                                "Couldn't load holdings from devnet RPC. Try again later.",
+                            result == null -> Text(
+                                "Couldn't load mainnet holdings from Solana RPC. Try again later.",
                                 style = MaterialTheme.typography.bodyMedium, color = MintWarning,
                             )
-                            holdings!!.isEmpty() -> Text(
-                                "No token holdings found for this wallet on devnet (test network). Mainnet holdings are not shown here.",
+                            result.holdings.isEmpty() -> Text(
+                                if (result.isComplete)
+                                    "No token holdings found for this wallet on mainnet."
+                                else
+                                    "No holdings loaded, and part of the check failed — this list may be incomplete.",
                                 style = MaterialTheme.typography.bodyMedium, color = MintTextSecondary,
                             )
-                            else -> holdings!!.take(10).forEach { h ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable { onOpenToken(h.mint) },
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("${h.mint.take(4)}…${h.mint.takeLast(4)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                        Text("Amount ${"%.4f".format(h.amount)} · tap for full check", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
+                            else -> {
+                                if (!result.isComplete) Text(
+                                    "Part of the mainnet check failed (${result.failedPrograms} of ${result.totalPrograms} token programs) — this list may be incomplete.",
+                                    style = MaterialTheme.typography.bodySmall, color = MintWarning,
+                                )
+                                if (result.holdings.size > 10) Text(
+                                    "Showing the 10 largest of ${result.holdings.size} holdings.",
+                                    style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
+                                )
+                                result.holdings.take(10).forEach { h ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { onOpenToken(h.mint) },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("${h.mint.take(4)}…${h.mint.takeLast(4)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                "Amount ${"%.4f".format(h.amount)} · tap for full check" +
+                                                    if (h.mint in holdingScoreFailed) " · scoring failed" else "",
+                                                style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
+                                            )
+                                        }
+                                        val sc = holdingScores[h.mint]
+                                        Text(
+                                            if (sc == null) "Score —" else "Score $sc/100",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = when {
+                                                sc == null -> MintTextMuted
+                                                sc >= 75 -> MintPositive
+                                                sc >= 55 -> MintWarning
+                                                else -> MintNegative
+                                            },
+                                        )
                                     }
-                                    val sc = holdingScores[h.mint]
-                                    Text(
-                                        if (sc == null) "Risk —" else "Risk $sc/100",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = when {
-                                            sc == null -> MintTextMuted
-                                            sc >= 75 -> MintPositive
-                                            sc >= 55 -> MintWarning
-                                            else -> MintNegative
-                                        },
-                                    )
                                 }
+                                if (holdingScoreFailed.isNotEmpty()) Text(
+                                    "${holdingScoreFailed.size} holding(s) could not be scored — results are incomplete.",
+                                    style = MaterialTheme.typography.bodySmall, color = MintWarning,
+                                )
                             }
                         }
                     }

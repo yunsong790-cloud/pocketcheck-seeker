@@ -1,27 +1,51 @@
-# PocketCheck v1.1.8 release notes
+# PocketCheck v1.1.9 release notes
 
-Release pending publication (APK/video links in README point at v1.1.8).
+Release pending publication. versionCode 21, versionName 1.1.9.
+APK/video links in README point at v1.1.9
+(https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9);
+the v1.1.9 APK has not been built or published yet.
 
-Score caps (from independent deep review of v1.1.7):
-- Honeypot caps at 29 (High risk) and the verdict is never masked by insufficient data.
-- Zero liquidity caps at 29; under $1K caps at 39; under $10K caps at 54; missing reserve caps at 60.
-- Three or more critical safety unknowns cap at 60.
-- Unknown honeypot / developer holding / Token-2022 extensions score cautiously (small deduction), never as safe.
-- Quote-side pool no longer shows the other token's 24h change in Market details.
-- Data-insufficient reports no longer show a green "No risk signals".
+Fixes from the morning audit + real-device findings:
 
-New features:
-- Share-to-check: ACTION_SEND text and solana: links open straight into a check.
-- Wallet holdings health check (devnet): lists token holdings and scores each; empty state is shown honestly.
-- Token-2022 extension check via Solana mainnet RPC getAccountInfo (jsonParsed); dangerous extensions cap the score; RPC failure is UNKNOWN.
-- Trending pools show risk-score badges for the top pools (loaded after the list, non-blocking).
-- Shareable result card (image + text) via the system share sheet.
-- 24h hourly OHLCV mini chart via the CoinGecko proxy; hidden when data is unavailable.
-- Report shows the checked mint address.
-- Proxy: per-IP rate limit (90/min best-effort), strict query-param value allowlist against cache-busting, OHLCV route added.
-- App icon replaced with the owner's artwork.
+- **Score saturation caps.** Points can no longer outvote red flags:
+  mint+freeze authority both active caps at 39 (was able to reach ~95);
+  a single active authority caps at 54; top-10 holders over 60% caps at 54
+  (over 80%: 44); two critical unknowns cap at 74 (never 100 / never
+  "Looks solid"), three at 59, four at 49. The liquidity ceiling is now a
+  smooth log scale ($1K→39, $10K→54, $50K→69, $250K→84, $2M→100) with no
+  $10K cliff, and liquidity points are smoothed the same way. Home badges
+  use the same capped score.
+- **Holdings health check is mainnet.** It reads mainnet token accounts via
+  `getTokenAccountsByOwner` for both classic SPL and Token-2022 programs,
+  merges duplicate mints, scores each holding, labels partial RPC failure
+  as incomplete, and shows an honest empty state. The Devnet SOL balance is
+  labeled separately.
+- **Quote-pool chart.** When the selected pool quotes the checked token,
+  the 24h chart is replaced with an explanation instead of drawing the
+  other token's price.
+- **Launcher icon.** Owner artwork re-centered inside the adaptive-icon
+  safe zone (~66%, deep-blue background); legacy mipmap densities
+  regenerated. Preview with circle/rounded crops: `docs/icon-preview-v119.png`.
+- **Badge wording.** "Risk N" is now "Score N" (higher = safer) on trending
+  pools and holdings.
+- **Token extensions.** `getAccountInfo` results are validated by account
+  owner/program and parsed type: only a real mint owned by a token program
+  can prove "no extensions"; a token account or other account is unknown.
+  Evidence label shortened to "Token extensions" with a fixed-width value
+  column so rows no longer fold awkwardly.
+- **Same-pool consistency.** Tapping a trending pool pins badge scoring and
+  the result page to that exact pool, so buys/sells and 24h change match;
+  the badge is only shown when the scored pool is the displayed pool.
+- **Share card.** The PNG share intent now carries `image/png` plus a
+  ClipData read grant through the chooser, so receiving apps can open and
+  thumbnail the image instead of showing a "?" placeholder.
+- **P1 hardening.** Shared-text address extraction no longer truncates a
+  long base58 signature into a fake address; badge/holdings scoring is
+  limited to 4 concurrent requests; NaN/Infinity inputs are treated as
+  unknown everywhere (scoring and formatting); fallback-pool reserves are
+  discounted (credited at most 5x 24h volume), never counted in full.
 
-APK: pocketcheck.apk, 32,772,575 bytes, SHA-256 e6a7801eeb7c0557be88b8ede21039979be9a31ad000adf27d93a3b947f5a2af.
-Signing certificate SHA-256 fingerprint: 5A:29:81:35:77:35:D0:27:E2:2F:CA:40:2E:F1:74:A2:5D:6A:BC:69:35:8F:43:84:4F:09:EC:26:E0:2A:0D:8B.
-Unit tests: 34 passed in the v1.1.8 Kaggle build (kernel yunshen123/pocketcheck-apk-build v40).
-Not yet verified: v1.1.8 on a real device, physical Seeker Seed Vault, notification tap.
+Unit tests: 50 defined (16 new counterexamples in `V119FixesTest`);
+v1.1.9 tests have not been run yet in this change.
+Not yet verified: v1.1.9 build, real-device run (icon, mainnet holdings,
+badges, chart, share card), physical Seeker Seed Vault, notification tap.

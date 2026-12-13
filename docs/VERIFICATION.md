@@ -1,15 +1,32 @@
-# Verification record (v1.1.8)
+# Verification record (v1.1.9)
 
-v1.1.8 device verification: PENDING (not yet installed on a real device).
+v1.1.9 device verification: PENDING (not yet built or installed on a real device).
+versionCode 21, versionName 1.1.9. Release pending publication:
+https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9
+
+Corrections to earlier claims:
+- The v1.1.8 launcher icon was **clipped on a real device**; the earlier
+  "adaptive icon complete, not clipped" line described the v1.1.6/v1.1.7
+  artwork and did not hold for the v1.1.8 owner artwork. In v1.1.9 the
+  foreground is shrunk into the ~66% adaptive safe zone on a deep-blue
+  background, legacy densities regenerated; simulated circle/rounded crops
+  are in `docs/icon-preview-v119.png`. On-device confirmation still pending.
+- Holdings health check previously read Devnet token accounts; v1.1.9 reads
+  mainnet (`getTokenAccountsByOwner`, classic SPL + Token-2022). Not yet
+  verified on device.
 
 Verified on a real Android device in earlier versions (unchanged paths):
 - USDC check with evidence groups; small-token unknowns shown, not treated as safe.
 - Fake Wallet connection, identity verification and message signing; Devnet balance labelled.
 - Camera QR scan and gallery QR import.
-- Launcher adaptive icon complete, not clipped (v1.1.6/v1.1.7 artwork).
 
-Unit tests: 34 passed, 0 failed in the v1.1.8 Kaggle build (v40).
-New v1.1.8 cap counterexamples are covered in V118CapsTest.
+Unit tests: 50 defined in total; 16 new v1.1.9 counterexamples in
+`V119FixesTest` (authority/unknown/top-10 caps, liquidity-cliff smoothness,
+quote-chart guard, mint validation, same-pool selection, share spec,
+signature extraction, NaN handling, fallback discount, holdings merging).
+The v1.1.9 test suite has not been run yet in this change; the last run
+result on record is 34 passed in the v1.1.8 Kaggle build (v40).
 
-Not verified: v1.1.8 real-device run (share-to-check, holdings, badges, chart, share card, new icon),
+Not verified: v1.1.9 build and real-device run (icon, mainnet holdings,
+Score badges, quote-pool chart note, share card thumbnail),
 physical Seeker Seed Vault, notification tap.
