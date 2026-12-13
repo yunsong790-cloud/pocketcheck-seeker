@@ -3,7 +3,7 @@
 Release pending publication. versionCode 21, versionName 1.1.9.
 APK/video links in README point at v1.1.9
 (https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9);
-the v1.1.9 APK has not been built or published yet.
+the v1.1.9 APK is built (32,891,207 bytes, SHA-256 d0f78ebaf75b0385e72bd3ae90db4865c8d896946d766bbbde707e8dc28a1ba1, 50 unit tests passed) but the Release is not published yet.
 
 Fixes from the morning audit + real-device findings:
 

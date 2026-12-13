@@ -32,7 +32,7 @@ _Real Android device captures from the v1.1.7 validation flow (v1.1.9 pending de
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
   https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.9/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9 — release pending publication; the v1.1.9 APK has not been built or published yet).
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9 — release pending publication; the v1.1.9 APK is built (32,891,207 bytes, SHA-256 d0f78ebaf75b0385e72bd3ae90db4865c8d896946d766bbbde707e8dc28a1ba1, 50 unit tests passed) but the Release is not published yet).
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (real Android device recording, under 3 minutes):**
   https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.9/demo-v119.mp4
