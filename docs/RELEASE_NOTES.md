@@ -1,3 +1,45 @@
+# PocketCheck v1.1.19 release notes
+
+versionCode 31, versionName 1.1.19. Release publication and demo video are
+separate final steps; README links point at the v1.1.19 release.
+
+APK built: 32,944,239 bytes, SHA-256
+5a7413f3cc7a24bbb3659022c9588354d99dd2028f5a240d08ec5e9d2a300eb2,
+82 unit tests passed, 0 failed (Kaggle build v59,
+yunshen123/pocketcheck-apk-build; v58 was superseded before delivery).
+Signing certificate SHA-256 fingerprint:
+37:BD:66:1E:1D:3A:37:72:EC:4A:7C:F4:D7:FB:AC:7F:88:02:AF:BD:15:D8:79:E6:F9:B4:63:EF:D5:06:8A:CB
+(appended to the identity worker; old fingerprints retained, 21 total,
+verified live in assetlinks.json).
+
+v1.1.19 UI-review polish (visual only, no scoring changes):
+- Sparkline scale: "24h ago / Now" on its own row; Low and High are
+  separate left/right chips with ellipsis guard, no more run-together
+  overflow on tiny prices.
+- Evidence rows: titles wrap to 2 lines instead of truncating (Trade
+  counts), value column narrowed, shared 20sp line height and fixed
+  chevron slot so icon/label/value baselines match across
+  risk/passed/unknown; Check screen gains bottom padding so the last
+  row is not half-covered by the nav bar.
+- Watchlist empty state: quick-add USDC / BONK example buttons fill the
+  space and lower first-use cost.
+- Recognized issuer stablecoins (USDC/USDT/PYUSD) get a separate cyan
+  issuer-mechanism banner apart from the score, explaining why the
+  verdict may still be yellow (holder concentration / unknowns).
+- Primary CTA buttons are taller (52dp), semibold, explicit indigo;
+  secondary outlined buttons use dimmer border and secondary text.
+- Tabular figures (tnum) on every type style so numeric metrics align
+  vertically; card borders are restrained low-alpha cold violet;
+  maxLines/softWrap guards on key labels.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key,
+launcher-icon artwork change.
+Not verified: v1.1.19 on device/emulator, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.18 release notes
 
 versionCode 30, versionName 1.1.18. Release publication and demo video are

@@ -92,8 +92,9 @@ import com.pocketcheck_app.ui.theme.MintBackground
 import com.pocketcheck_app.ui.theme.MintNegative
 import com.pocketcheck_app.ui.theme.MintPositive
 import com.pocketcheck_app.ui.theme.MintPrimary
-import com.pocketcheck_app.ui.theme.MintPrimaryContainer
+import com.pocketcheck_app.ui.theme.MintOnPrimary
 import com.pocketcheck_app.ui.theme.MintSecondary
+import com.pocketcheck_app.ui.theme.MintPrimaryContainer
 import com.pocketcheck_app.ui.theme.MintSurface
 import com.pocketcheck_app.ui.theme.MintSurfaceHigh
 import com.pocketcheck_app.ui.theme.MintTextMuted
@@ -334,8 +335,8 @@ private fun PocketCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth()
-            .border(1.dp, MintBorder, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(12.dp),
+            .border(1.dp, MintPrimary.copy(alpha = 0.14f), RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) { content() }
@@ -437,7 +438,7 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
                             modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, SecondaryBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
                             contentPadding = PaddingValues(horizontal = 12.dp),
                         ) {
                             Icon(painterResource(R.drawable.ic_paste), contentDescription = null, modifier = Modifier.size(19.dp))
@@ -660,7 +661,7 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 16.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -713,15 +714,16 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { check(input) }, enabled = !loading,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).height(52.dp),
                     shape = RoundedCornerShape(12.dp),
-                ) { Text("Check token") }
+                    colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = MintOnPrimary),
+                ) { Text("Check token", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                 OutlinedButton(
                     onClick = onScan,
                     modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, SecondaryBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
                 ) {
                     Icon(painterResource(R.drawable.ic_qr), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -766,8 +768,8 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, SecondaryBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
-                    ) { Text("Remove from watchlist") }
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
+                    ) { Text("Remove from watchlist", maxLines = 1, softWrap = false) }
                 } else {
                     Button(
                         onClick = {
@@ -781,12 +783,13 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
                             WatchWorker.schedule(context)
                             watched = true
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = MintOnPrimary),
                     ) {
                         Icon(painterResource(R.drawable.ic_bell), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Watch this token")
+                        Text("Watch this token", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -928,30 +931,30 @@ private fun EvidenceSection(
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .clickable { expanded = if (open) expanded - idx else expanded + idx }
-                        .padding(vertical = 7.dp, horizontal = 2.dp),
+                        .padding(vertical = 9.dp, horizontal = 2.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(iconRes), contentDescription = "${item.title}: ${item.value}. Tap for explanation.", tint = color, modifier = Modifier.size(17.dp))
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(painterResource(iconRes), contentDescription = "${item.title}: ${item.value}. Tap for explanation.", tint = color, modifier = Modifier.size(17.dp).padding(top = 2.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
                             item.title,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                             fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 2,
+                            softWrap = true,
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             item.value,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", lineHeight = 20.sp),
                             color = color,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.End,
                             maxLines = 2,
-                            modifier = Modifier.widthIn(max = 170.dp),
+                            modifier = Modifier.widthIn(min = 72.dp, max = 148.dp),
                         )
-                        Text(if (open) "  ▾" else "  ▸", color = MintTextMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(if (open) "▾" else "▸", color = MintTextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.width(18.dp).padding(top = 2.dp))
                     }
                     if (open) {
                         Text(
@@ -1038,6 +1041,20 @@ fun ReportCard(r: TokenReport, risk: RiskResult, watchAction: @Composable () -> 
                             color = MintTextMuted,
                         )
                     }
+                }
+            }
+        }
+        recognizedStablecoin(r.address)?.let { issuer ->
+            // Issuer mechanism is shown apart from the score so a yellow
+            // verdict on USDC/USDT is not read as "issuer is risky" (v1.1.19).
+            PocketCard(containerColor = MintSecondary.copy(alpha = 0.10f)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Recognized issuer stablecoin · $issuer", style = MaterialTheme.typography.titleSmall, color = MintSecondary)
+                    Text(
+                        "Issuer mint/freeze controls are by design and are not counted as memecoin risk. " +
+                            "The score above still reflects holder concentration and any unknown checks — that is why it may not be green.",
+                        style = MaterialTheme.typography.bodySmall, color = MintTextSecondary,
+                    )
                 }
             }
         }
@@ -1213,9 +1230,23 @@ private fun SparklineCard(r: TokenReport) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("24h ago", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
-                Text("Low ${fmtUsd(closes.min())} · High ${fmtUsd(closes.max())}", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
-                Text("Now", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
+                Text("24h ago", style = MaterialTheme.typography.labelSmall, color = MintTextMuted, maxLines = 1)
+                Text("Now", style = MaterialTheme.typography.labelSmall, color = MintTextMuted, maxLines = 1)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Low" to closes.min(), "High" to closes.max()).forEach { (label, v) ->
+                    Surface(shape = RoundedCornerShape(8.dp), color = MintSurfaceHigh, modifier = Modifier.weight(1f)) {
+                        Text(
+                            "$label ${fmtUsd(v)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MintTextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = if (label == "Low") TextAlign.Start else TextAlign.End,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
             Text("Hourly closes · CoinGecko pool data · % is the pool 24h change, same as evidence above", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
         }
@@ -1307,8 +1338,8 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
         modifier = Modifier.fillMaxWidth().height(48.dp),
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, SecondaryBorder),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
-    ) { Text("Share this result") }
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
+    ) { Text("Share this result", maxLines = 1, softWrap = false) }
 }
 
 @Composable
@@ -1352,9 +1383,30 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                 Spacer(Modifier.height(24.dp))
                 Button(
                     onClick = onCheckTab,
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.height(52.dp),
                     shape = RoundedCornerShape(12.dp),
-                ) { Text("Check a token") }
+                    colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = MintOnPrimary),
+                ) { Text("Check a token", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+                Spacer(Modifier.height(20.dp))
+                Text("Quick add an example:", style = MaterialTheme.typography.bodyMedium, color = MintTextMuted)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        Triple("USDC", "USD Coin", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+                        Triple("BONK", "Bonk", "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"),
+                    ).forEach { (sym, name, addr) ->
+                        OutlinedButton(
+                            onClick = {
+                                items = WatchStore.upsert(context, WatchItem(addr, sym, name, null, null))
+                                WatchWorker.schedule(context)
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SecondaryBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
+                        ) { Text("+ $sym", maxLines = 1) }
+                    }
+                }
                 Spacer(Modifier.height(24.dp))
                 PocketCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1395,8 +1447,10 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                         )
                         Text(
                             "Last ${fmtUsd(item.lastPrice)} · Score ${item.lastScore ?: "—"}/100 · alert ±${item.alertPct.toInt()}%",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MintTextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     TextButton(onClick = {
@@ -1591,7 +1645,7 @@ fun WalletScreen(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, SecondaryBorder),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
             ) { Text(if (holdingsLoading) "Checking mainnet holdings…" else "Check my holdings (mainnet)") }
             holdingsProgress?.let { progress ->
                 Text(progress, style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
@@ -1684,7 +1738,7 @@ fun WalletScreen(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, SecondaryBorder),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextSecondary),
             ) { Text("Disconnect") }
         }
         if (state.isLoading) CircularProgressIndicator(color = MintPrimary)

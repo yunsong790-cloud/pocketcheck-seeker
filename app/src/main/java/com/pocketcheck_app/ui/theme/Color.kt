@@ -24,7 +24,7 @@ val MintWarningContainer = Color(0xFF2B2312)
 val MintNegative = Color(0xFFF2555A)
 val MintErrorContainer = Color(0xFF2E1517)
 val FocusBorder = Color(0xFF3A3F5C)
-val SecondaryBorder = Color(0xFF2E3448)
+val SecondaryBorder = Color(0xFF262C3E) // v1.1.19: dimmer so primary CTA carries the weight
 // Hero is a plain surface now; kept as aliases so call sites stay simple.
 val MintHeroStart = MintSurface
 val MintHeroMid = MintSurface
