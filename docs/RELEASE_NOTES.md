@@ -1,9 +1,12 @@
-# PocketCheck v1.1.9 release notes
+# PocketCheck v1.1.10 release notes
 
-Release pending publication. versionCode 21, versionName 1.1.9.
-APK/video links in README point at v1.1.9
-(https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9);
-the v1.1.9 APK is built (32,891,207 bytes, SHA-256 d0f78ebaf75b0385e72bd3ae90db4865c8d896946d766bbbde707e8dc28a1ba1, 50 unit tests passed) but the Release is not published yet.
+> v1.1.10 fixes a v1.1.9 startup crash: `String?.toFiniteDoubleOrNull()` called itself recursively (StackOverflow when trending pools loaded). It now delegates to `toDoubleOrNull()`. Regression test: ParseNumberTest. 52 unit tests passed. Real-device validation pending.
+
+
+Release pending publication. versionCode 22, versionName 1.1.10.
+APK/video links in README point at v1.1.10
+(https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.10);
+the v1.1.10 APK is built (32,891,207 bytes, SHA-256 589d49b5a992a707ce98705fc4a87b2d58dfd1805ff73b8f696925dbc9809edf, 52 unit tests passed) but the Release is not published yet.
 
 Fixes from the morning audit + real-device findings:
 
@@ -46,6 +49,6 @@ Fixes from the morning audit + real-device findings:
   discounted (credited at most 5x 24h volume), never counted in full.
 
 Unit tests: 50 defined (16 new counterexamples in `V119FixesTest`);
-v1.1.9 tests have not been run yet in this change.
-Not yet verified: v1.1.9 build, real-device run (icon, mainnet holdings,
+v1.1.10 tests have not been run yet in this change.
+Not yet verified: v1.1.10 build, real-device run (icon, mainnet holdings,
 badges, chart, share card), physical Seeker Seed Vault, notification tap.

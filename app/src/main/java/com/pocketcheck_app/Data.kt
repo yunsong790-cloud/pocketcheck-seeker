@@ -11,7 +11,7 @@ import kotlin.math.log10
 import kotlin.math.roundToInt
 
 internal fun Double?.finiteOrNull(): Double? = this?.takeIf { it.isFinite() }
-internal fun String?.toFiniteDoubleOrNull(): Double? = this?.toFiniteDoubleOrNull()?.takeIf { it.isFinite() }
+internal fun String?.toFiniteDoubleOrNull(): Double? = this?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
 // CoinGecko data layer.
 // - Market/trending data: CoinGecko public API (keyless, rate-limited).

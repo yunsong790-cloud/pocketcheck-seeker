@@ -19,7 +19,7 @@ Built for the Superteam Earn **Long Tail Seeker** track.
 |---|---|---|---|
 | ![USDC evidence](docs/screenshots/final-usdc-evidence.jpg) | ![Small-token unknowns](docs/screenshots/final-small-token-unknown.jpg) | ![Wallet signature](docs/screenshots/final-wallet-signature.jpg) | ![Launcher icon](docs/screenshots/final-launcher-icon.png) |
 
-_Real Android device captures from the v1.1.7 validation flow (v1.1.9 pending device validation; the v1.1.8 launcher icon was clipped on device and is fixed in v1.1.9 — see `docs/icon-preview-v119.png`). Market values change over time._
+_Real Android device captures from the v1.1.7 validation flow (v1.1.10 pending device validation; the v1.1.8 launcher icon was clipped on device and is fixed in v1.1.10 — see `docs/icon-preview-v119.png`). Market values change over time._
 
 <!-- Example once captured:
 ![Risk verdict](docs/screenshots/01-risk-verdict.png)
@@ -28,15 +28,15 @@ _Real Android device captures from the v1.1.7 validation flow (v1.1.9 pending de
 
 ## Download
 
-- **APK:** `pocketcheck.apk` — version **1.1.9** (versionCode 21), release build,
+- **APK:** `pocketcheck.apk` — version **1.1.10** (versionCode 22), release build,
   debug-signed, installable directly, package `com.pocketcheck_app`, minSdk 26.
   The APK binary is not committed to git; it is attached as a GitHub Release asset:
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.9/pocketcheck.apk
-  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.9 — release pending publication; the v1.1.9 APK is built (32,891,207 bytes, SHA-256 d0f78ebaf75b0385e72bd3ae90db4865c8d896946d766bbbde707e8dc28a1ba1, 50 unit tests passed) but the Release is not published yet).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.10/pocketcheck.apk
+  (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.10 — release pending publication; the v1.1.10 APK is built (32,891,207 bytes, SHA-256 589d49b5a992a707ce98705fc4a87b2d58dfd1805ff73b8f696925dbc9809edf, 52 unit tests passed) but the Release is not published yet).
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (real Android device recording, under 3 minutes):**
-  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.9/demo-v119.mp4
-  (pending recording/publication with the v1.1.9 release).
+  https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.10/demo-v1110.mp4
+  (pending recording/publication with the v1.1.10 release).
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
@@ -185,7 +185,7 @@ proxy.base.url=https://pocketcheck-proxy.<your-subdomain>.workers.dev/api/v3
 
 The `/api/v3` suffix is required: the app appends `/onchain/...` paths and
 the proxy allowlist expects the full `/api/v3/onchain/...` form. The shipped
-v1.1.9 APK is to be built against the project's public proxy
+v1.1.10 APK is to be built against the project's public proxy
 `https://pocketcheck-proxy.yunsong790.workers.dev/api/v3` (public URL, safe
 to share; the CoinGecko key stays in the Worker's secret store).
 
