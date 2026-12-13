@@ -1,13 +1,16 @@
-# Verification record (v1.1.14)
+# Verification record (v1.1.15)
 
 Single current status. Historical results are labeled by version; nothing
 below mixes versions.
 
 ## Current version
-- versionCode 26, versionName 1.1.14.
+- versionCode 27, versionName 1.1.15.
 - Build/tests: see `docs/RELEASE_NOTES.md` for the final APK size, SHA-256
   and unit-test count of this exact build.
-- v1.1.14 device verification: not yet run (pending user install check).
+- v1.1.15 device verification: not yet run (pending user install check).
+- v1.1.14 result screen device-verified 2026-12-13 (one-line evidence,
+  two-column market details, colored chart; user asked for a more premium
+  look, addressed in v1.1.15 visual-only redesign).
 - v1.1.13 home screen device-verified 2026-12-13 (badges shown).
 
 ## Device-verified in v1.1.12 (2026-12-13, real Android phone)
@@ -25,7 +28,7 @@ below mixes versions.
 - Share sheet opens with result card.
 
 ## Not verified
-- v1.1.14 on device (see above).
+- v1.1.15 on device (see above).
 - Physical Seeker Seed Vault.
 - Notification delivery/tap on device.
 - Non-empty mainnet holdings list on device.

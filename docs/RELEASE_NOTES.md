@@ -1,3 +1,37 @@
+# PocketCheck v1.1.15 release notes
+
+versionCode 27, versionName 1.1.15. Release publication and demo video are
+separate final steps; README links point at the v1.1.15 release.
+
+APK built: 32,923,975 bytes, SHA-256
+4ee724501fdcfb11326c8aee03e89f5e0500564fa87cbb9d3c38d27964ac4973,
+77 unit tests passed, 0 failed (Kaggle build v51,
+yunshen123/pocketcheck-apk-build).
+Signing certificate SHA-256 fingerprint:
+E0:C3:63:63:D7:84:1E:3C:52:BC:49:F0:17:22:44:D5:31:AE:80:33:55:9B:49:26:A8:59:10:F8:DB:63:44:60
+(appended to the identity worker; old fingerprints retained, 16 total,
+verified live in assetlinks.json).
+
+v1.1.15 premium visual redesign (visual only, no logic changes):
+- Palette matched to the blue-violet shield launcher icon: deep-space
+  blue base with ambient blue/violet glows; mint reserved for the primary
+  action and pass/positive states.
+- Glass-style cards: translucent surfaces, gradient hairline borders,
+  soft violet shadows, unified 22dp corners.
+- Score ring: gradient arc (score color into violet) with a soft glow,
+  larger tabular score number.
+- Stronger type hierarchy (extra-bold tight headlines, tabular figures),
+  roomier spacing and padding throughout.
+- Frosted bottom navigation with violet selection indicator; home hero
+  uses a three-stop blue-violet gradient; share card backdrop matches.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key.
+Not verified: v1.1.15 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.14 release notes
 
 versionCode 26, versionName 1.1.14. Release publication and demo video are
