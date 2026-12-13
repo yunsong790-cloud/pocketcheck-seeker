@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 val MintBackground = Color(0xFF0B0D14)
 val MintSurface = Color(0xFF151925)
 val MintSurfaceHigh = Color(0xFF1B2030)
+val MintSurfaceDim = Color(0xFF11141F) // v1.1.20: secondary cards sit darker than the verdict card
 val MintBorder = Color(0xFF232838)
 val MintPrimary = Color(0xFF7C7FF5)
 val MintPrimaryPressed = Color(0xFF6A6DE6)
@@ -25,10 +26,11 @@ val MintNegative = Color(0xFFF2555A)
 val MintErrorContainer = Color(0xFF2E1517)
 val FocusBorder = Color(0xFF3A3F5C)
 val SecondaryBorder = Color(0xFF262C3E) // v1.1.19: dimmer so primary CTA carries the weight
-// Hero is a plain surface now; kept as aliases so call sites stay simple.
-val MintHeroStart = MintSurface
-val MintHeroMid = MintSurface
-val MintHeroEnd = MintSurface
+// v1.1.20: core verdict card is lifted with a faint diagonal gradient;
+// secondary cards use MintSurfaceDim. Layering by lightness, not borders.
+val MintHeroStart = Color(0xFF1E2438)
+val MintHeroMid = Color(0xFF191E2E)
+val MintHeroEnd = Color(0xFF141927)
 val AccentBlue = Color(0xFF56C2D6)
 val AccentViolet = Color(0xFF7C7FF5)
 val AccentDeepViolet = Color(0xFF6A6DE6)

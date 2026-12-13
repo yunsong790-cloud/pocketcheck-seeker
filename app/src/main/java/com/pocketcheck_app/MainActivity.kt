@@ -96,6 +96,10 @@ import com.pocketcheck_app.ui.theme.MintOnPrimary
 import com.pocketcheck_app.ui.theme.MintSecondary
 import com.pocketcheck_app.ui.theme.MintPrimaryContainer
 import com.pocketcheck_app.ui.theme.MintSurface
+import com.pocketcheck_app.ui.theme.MintSurfaceDim
+import com.pocketcheck_app.ui.theme.MintHeroStart
+import com.pocketcheck_app.ui.theme.MintHeroMid
+import com.pocketcheck_app.ui.theme.MintHeroEnd
 import com.pocketcheck_app.ui.theme.MintSurfaceHigh
 import com.pocketcheck_app.ui.theme.MintTextMuted
 import com.pocketcheck_app.ui.theme.MintTextPrimary
@@ -331,13 +335,20 @@ private fun dexDisplayName(dex: String): String {
 private fun PocketCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MintSurface,
+    // v1.1.20: optional faint gradient lifts the core verdict card above
+    // dimmer secondary cards; hierarchy by lightness, not border weight.
+    gradient: Brush? = null,
+    borderAlpha: Float = 0.14f,
     content: @Composable () -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth()
-            .border(1.dp, MintPrimary.copy(alpha = 0.14f), RoundedCornerShape(16.dp)),
+            .then(if (gradient != null) Modifier.background(gradient, RoundedCornerShape(16.dp)) else Modifier)
+            .border(1.dp, MintPrimary.copy(alpha = borderAlpha), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
+        colors = CardDefaults.cardColors(
+            containerColor = if (gradient != null) Color.Transparent else containerColor,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) { content() }
 }
@@ -888,14 +899,28 @@ private fun ScoreRing(score: Int, color: Color) {
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
             val sweep = 360f * (score.coerceIn(0, 100) / 100f)
-            // Solid semantic arc only; no glow pass.
-            drawArc(
-                color = color,
-                startAngle = -90f, sweepAngle = sweep, useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(size.width - stroke, size.height - stroke),
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
+            // v1.1.20: faint same-color halo under a gradient arc with
+            // round caps — a risk gauge, not a plain progress ring.
+            if (sweep > 0f) {
+                drawArc(
+                    color = color.copy(alpha = 0.16f),
+                    startAngle = -90f, sweepAngle = sweep, useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke * 2.1f, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    brush = Brush.linearGradient(
+                        listOf(color.copy(alpha = 0.62f), color),
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, 0f),
+                    ),
+                    startAngle = -90f, sweepAngle = sweep, useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$score", fontSize = 36.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
@@ -911,12 +936,12 @@ private fun EvidenceSection(
     items: List<RiskEvidence>,
     iconRes: Int,
     color: Color,
-    containerColor: Color = MintSurface,
+    containerColor: Color = MintSurfaceDim,
 ) {
     // Jupiter safety-card style: one line per check (icon + name + value).
     // Explanation expands on tap; sources merge into one footer line.
     var expanded by remember(title) { mutableStateOf<Set<Int>>(emptySet()) }
-    PocketCard(containerColor = containerColor) {
+    PocketCard(containerColor = containerColor, borderAlpha = 0.08f) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(iconRes), contentDescription = title, tint = color, modifier = Modifier.size(20.dp))
@@ -993,7 +1018,10 @@ fun ReportCard(r: TokenReport, risk: RiskResult, watchAction: @Composable () -> 
     val checkedTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(r.checkedAtEpochMs))
     val verdictShort = risk.verdict.substringBefore(" —")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PocketCard {
+        PocketCard(
+            gradient = Brush.linearGradient(listOf(MintHeroStart, MintHeroMid, MintHeroEnd)),
+            borderAlpha = 0.22f,
+        ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1041,6 +1069,15 @@ fun ReportCard(r: TokenReport, risk: RiskResult, watchAction: @Composable () -> 
                             color = MintTextMuted,
                         )
                     }
+                }
+                // One-sentence plain-English takeaway (v1.1.20).
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("IN PLAIN ENGLISH", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
+                    Text(
+                        plainEnglishSummary(r, risk),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MintTextPrimary,
+                    )
                 }
             }
         }
@@ -1103,7 +1140,7 @@ fun ReportCard(r: TokenReport, risk: RiskResult, watchAction: @Composable () -> 
         SparklineCard(r)
         ShareResultButton(r, risk)
         r.topPool?.let { p ->
-            PocketCard {
+            PocketCard(containerColor = MintSurfaceDim, borderAlpha = 0.08f) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Market details", style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -1184,7 +1221,7 @@ private fun SparklineCard(r: TokenReport) {
     }
     // Quote-side pool: never draw the other token's price; say so plainly.
     if (r.poolIsQuote) {
-        PocketCard {
+        PocketCard(containerColor = MintSurfaceDim, borderAlpha = 0.08f) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Price, last 24h", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -1196,7 +1233,7 @@ private fun SparklineCard(r: TokenReport) {
         return
     }
     if (!shouldShowSparkline(r.poolIsQuote, closes.size)) return // honest hide when OHLCV unavailable
-    PocketCard {
+    PocketCard(containerColor = MintSurfaceDim, borderAlpha = 0.08f) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Price · 24h", style = MaterialTheme.typography.titleSmall)
@@ -1260,56 +1297,102 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
         onClick = {
             val text = "PocketCheck: ${r.name} (${r.symbol}) scored ${risk.score}/100 — ${risk.verdict}\n${r.address}\nChecked with CoinGecko data. Not financial advice."
             try {
-                val bmp = Bitmap.createBitmap(1080, 720, Bitmap.Config.ARGB_8888)
+                // v1.1.20: compact vertical share card (1080x1350) with
+                // score badge + ring + plain-English verdict + CoinGecko
+                // credit, readable when posted to X / group chats.
+                val bmp = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
                 val canvas = android.graphics.Canvas(bmp)
-                run {
-                    val shader = android.graphics.LinearGradient(
-                        0f, 0f, 1080f, 720f,
-                        intArrayOf(
-                            android.graphics.Color.rgb(11, 13, 20),
-                            android.graphics.Color.rgb(21, 25, 37),
-                        ),
-                        null, android.graphics.Shader.TileMode.CLAMP,
-                    )
-                    canvas.drawRect(0f, 0f, 1080f, 720f, Paint().apply { this.shader = shader })
-                }
-                val paint = Paint().apply { isAntiAlias = true; color = android.graphics.Color.rgb(237, 238, 243) }
-                paint.textSize = 64f; paint.isFakeBoldText = false
-                canvas.drawText("PocketCheck", 64f, 120f, paint)
-                paint.textSize = 52f
-                var titleLine = "${r.name} (${r.symbol})"
-                while (paint.measureText(titleLine) > 950f && titleLine.length > 4) {
-                    titleLine = titleLine.dropLast(2).trimEnd() + "…"
-                }
-                canvas.drawText(titleLine, 64f, 230f, paint)
-                paint.textSize = 34f; paint.isFakeBoldText = false; paint.color = android.graphics.Color.rgb(163, 168, 184)
-                canvas.drawText(
-                    "Mint ${shortAddress(r.address)}" +
-                        (r.topPool?.address?.let { " · Pool ${shortAddress(it)}" } ?: ""),
-                    64f, 282f, paint,
-                )
-                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.isFakeBoldText = false
-                paint.textSize = 150f
-                paint.color = when {
+                val scoreRgb = when {
                     risk.score >= 75 -> android.graphics.Color.rgb(61, 214, 140)
                     risk.score >= 35 -> android.graphics.Color.rgb(242, 181, 68)
                     else -> android.graphics.Color.rgb(242, 85, 90)
                 }
-                canvas.drawText("${risk.score}/100", 64f, 440f, paint)
-                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.textSize = 38f; paint.isFakeBoldText = false
-                // Full plain-English verdict, wrapped.
-                val words = risk.verdict.split(" ")
-                var line = ""; var y = 502f
-                for (w in words) {
-                    if (paint.measureText("$line $w") > 950f && line.isNotEmpty()) {
-                        canvas.drawText(line, 64f, y, paint); y += 46f; line = w
-                    } else line = if (line.isEmpty()) w else "$line $w"
+                run {
+                    val shader = android.graphics.LinearGradient(
+                        0f, 0f, 1080f, 1350f,
+                        intArrayOf(
+                            android.graphics.Color.rgb(30, 36, 56),
+                            android.graphics.Color.rgb(17, 20, 31),
+                        ),
+                        null, android.graphics.Shader.TileMode.CLAMP,
+                    )
+                    canvas.drawRect(0f, 0f, 1080f, 1350f, Paint().apply { this.shader = shader })
                 }
-                if (line.isNotEmpty() && y < 630f) canvas.drawText(line, 64f, y, paint)
-                paint.textSize = 26f; paint.color = android.graphics.Color.rgb(163, 168, 184)
+                fun wrap(text: String, paint: Paint, maxWidth: Float, startY: Float, lineHeight: Float, maxY: Float): Float {
+                    var line = ""; var y = startY
+                    for (w in text.split(" ")) {
+                        if (paint.measureText("$line $w") > maxWidth && line.isNotEmpty()) {
+                            if (y > maxY) return y
+                            canvas.drawText(line, 72f, y, paint); y += lineHeight; line = w
+                        } else line = if (line.isEmpty()) w else "$line $w"
+                    }
+                    if (line.isNotEmpty() && y <= maxY) { canvas.drawText(line, 72f, y, paint); y += lineHeight }
+                    return y
+                }
+                val paint = Paint().apply { isAntiAlias = true; color = android.graphics.Color.rgb(237, 238, 243) }
+                paint.textSize = 58f
+                canvas.drawText("PocketCheck", 72f, 118f, paint)
+                // Score badge pill, top right.
+                val badge = "Score ${risk.score}/100"
+                paint.textSize = 40f
+                val badgeW = paint.measureText(badge) + 56f
+                val badgePaint = Paint().apply {
+                    isAntiAlias = true
+                    color = android.graphics.Color.argb(38, android.graphics.Color.red(scoreRgb), android.graphics.Color.green(scoreRgb), android.graphics.Color.blue(scoreRgb))
+                }
+                canvas.drawRoundRect(1080f - 72f - badgeW, 62f, 1080f - 72f, 132f, 35f, 35f, badgePaint)
+                paint.color = scoreRgb
+                canvas.drawText(badge, 1080f - 72f - badgeW + 28f, 110f, paint)
+                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.textSize = 64f
+                var titleLine = "${r.name} (${r.symbol})"
+                while (paint.measureText(titleLine) > 936f && titleLine.length > 4) {
+                    titleLine = titleLine.dropLast(2).trimEnd() + "…"
+                }
+                canvas.drawText(titleLine, 72f, 238f, paint)
+                paint.textSize = 36f; paint.color = android.graphics.Color.rgb(163, 168, 184)
+                canvas.drawText(
+                    "Mint ${shortAddress(r.address)}" +
+                        (r.topPool?.address?.let { " · Pool ${shortAddress(it)}" } ?: ""),
+                    72f, 298f, paint,
+                )
+                // Score ring with halo, centered.
+                val cx = 540f; val cy = 580f; val radius = 185f
+                val track = Paint().apply {
+                    isAntiAlias = true; style = Paint.Style.STROKE; strokeWidth = 34f
+                    strokeCap = Paint.Cap.ROUND; color = android.graphics.Color.rgb(35, 40, 56)
+                }
+                canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, -90f, 360f, false, track)
+                val sweep = 360f * (risk.score.coerceIn(0, 100) / 100f)
+                if (sweep > 0f) {
+                    val halo = Paint(track).apply {
+                        strokeWidth = 72f
+                        color = android.graphics.Color.argb(41, android.graphics.Color.red(scoreRgb), android.graphics.Color.green(scoreRgb), android.graphics.Color.blue(scoreRgb))
+                    }
+                    canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, -90f, sweep, false, halo)
+                    val arc = Paint(track).apply { color = scoreRgb }
+                    canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, -90f, sweep, false, arc)
+                }
+                paint.textAlign = Paint.Align.CENTER
+                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.textSize = 128f
+                canvas.drawText("${risk.score}", cx, cy + 28f, paint)
+                paint.textSize = 40f; paint.color = android.graphics.Color.rgb(107, 113, 131)
+                canvas.drawText("/100", cx, cy + 86f, paint)
+                paint.textAlign = Paint.Align.LEFT
+                // Verdict band + plain-English summary + full reason.
+                paint.color = scoreRgb; paint.textSize = 58f
+                var y = wrap(risk.verdict.substringBefore(" —"), paint, 936f, 900f, 68f, 970f)
+                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.textSize = 44f
+                y = wrap(plainEnglishSummary(r, risk), paint, 936f, y + 14f, 56f, 1130f)
+                paint.color = android.graphics.Color.rgb(163, 168, 184); paint.textSize = 36f
                 val unknownN = risk.evidence.count { it.status == EvidenceStatus.UNKNOWN }
+                y = wrap(
+                    "${risk.checksAvailable}/${risk.checksTotal} checks · $unknownN unknown · " +
+                        risk.verdict.substringAfter(" — ", ""),
+                    paint, 936f, y + 10f, 46f, 1240f,
+                )
+                paint.textSize = 30f; paint.color = android.graphics.Color.rgb(107, 113, 131)
                 val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(r.checkedAtEpochMs))
-                canvas.drawText("$unknownN unknown check(s) · Checked $time · CoinGecko data · Not financial advice", 64f, 680f, paint)
+                canvas.drawText("Data by CoinGecko · Checked $time · Not financial advice", 72f, 1300f, paint)
                 val file = File(context.cacheDir, "pocketcheck-result.png")
                 FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)

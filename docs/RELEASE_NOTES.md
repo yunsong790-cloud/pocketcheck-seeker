@@ -1,3 +1,45 @@
+# PocketCheck v1.1.20 release notes
+
+versionCode 32, versionName 1.1.20. Release publication and demo video are
+separate final steps; README links point at the v1.1.20 release.
+
+APK built: 32,944,243 bytes, SHA-256
+2bde95a2cfeb364146ce9b272e08185230d5d5dba6fa371327eb21d441f30270,
+86 unit tests passed, 0 failed (Kaggle build v60,
+yunshen123/pocketcheck-apk-build).
+Signing certificate SHA-256 fingerprint:
+81:1E:76:3A:A4:AF:71:9A:A0:99:6E:8F:64:D6:3E:F8:5E:E7:82:10:EB:28:0C:FF:92:2D:94:EF:D7:F6:14:88
+(appended to the identity worker; old fingerprints retained, 22 total,
+verified live in assetlinks.json).
+
+v1.1.20 Gemini polish (zero big changes, visual + one summary sentence;
+no scoring changes):
+- Score ring: faint same-color halo under a gradient arc with round caps
+  (StrokeCap.Round) — a risk gauge, not a plain progress ring.
+- Card hierarchy by lightness: core verdict card lifted with a faint
+  diagonal gradient (#1E2438 -> #141927) and slightly stronger border;
+  secondary cards (evidence, chart, market details) sit darker
+  (#11141F) with fainter borders instead of hard border separation.
+- One plain-English sentence under the score ring ("IN PLAIN ENGLISH"):
+  concentrated + thin pool is blunt ("getting out could be hard"),
+  recognized stablecoins say issuer controls are normal and not to judge
+  them like a new memecoin, honeypot/unknown/solid cases each get one
+  honest line that never contradicts the score band.
+- Share card is now a compact vertical 1080x1350 image: PocketCheck
+  header, Score badge pill, token + short mint/pool, score ring with
+  halo, verdict band, plain-English summary, checks/unknown counts and
+  "Data by CoinGecko" credit — readable on X / group chats.
+- Demo-video config gains the pain-point opening scene (first 10s:
+  long-tail rug / shallow-pool hook before cutting to the app).
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key,
+launcher-icon artwork change.
+Not verified: v1.1.20 on device/emulator, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.19 release notes
 
 versionCode 31, versionName 1.1.19. Release publication and demo video are

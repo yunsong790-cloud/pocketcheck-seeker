@@ -1,13 +1,14 @@
-# Verification record (v1.1.19)
+# Verification record (v1.1.20)
 
 Single current status. Historical results are labeled by version; nothing
 below mixes versions.
 
 ## Current version
-- versionCode 31, versionName 1.1.19.
+- versionCode 32, versionName 1.1.20.
 - Build/tests: see `docs/RELEASE_NOTES.md` for the final APK size, SHA-256
   and unit-test count of this exact build.
-- v1.1.19 device verification: not yet run (pending user install check).
+- v1.1.20 device verification: not yet run (pending user install check).
+- v1.1.19 emulator retest 2026-12-13: changed pages passed (chart Low/High chips, evidence wrap, watchlist quick-add, issuer banner, CTA contrast).
 - v1.1.18 emulator retest 2026-12-13: 5 key fixes passed (USDC 73, watch add, scanner return, chart scale, no crash).
 - v1.1.16 device-verified 2026-12-13 (per-tab icon colors on Check/Watch/Wallet screens; user then asked for a full Claude color review, addressed in v1.1.17).
 - v1.1.17 emulator full test 2026-12-13 (InstaBox AVD, 22 screenshots, no crash; issues fixed in v1.1.18).
@@ -33,7 +34,7 @@ below mixes versions.
 - Share sheet opens with result card.
 
 ## Not verified
-- v1.1.19 on device (see above).
+- v1.1.20 on device (see above).
 - Physical Seeker Seed Vault.
 - Notification delivery/tap on device.
 - Non-empty mainnet holdings list on device.

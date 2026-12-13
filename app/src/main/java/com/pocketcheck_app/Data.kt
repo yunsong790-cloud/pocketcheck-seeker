@@ -1105,6 +1105,34 @@ fun scoreToken(r: TokenReport): RiskResult {
     return RiskResult(score, verdict, evidence)
 }
 
+// One plain-English sentence for the top of the report (v1.1.20): the
+// 14 checks translated into a single human takeaway, shown under the
+// score ring and reused on the share card. Never contradicts the band:
+// stablecoin issuer controls are expected, unknowns are unproven.
+internal fun plainEnglishSummary(r: TokenReport, risk: RiskResult): String {
+    recognizedStablecoin(r.address)?.let { issuer ->
+        return "Recognized $issuer — issuer controls are normal here, don't judge it like a new memecoin."
+    }
+    if (r.isHoneypot.equals("yes", true)) return "Flagged as a possible honeypot — selling may be blocked."
+    val top10 = r.top10Pct?.takeIf { it.isFinite() && it > 0 }
+    val liq = r.topPool?.let { effectiveLiquidityUsd(it.reserveUsd, it.volume24h, r.poolLiquidityDiscounted) }
+    val unknowns = risk.evidence.count { it.status == EvidenceStatus.UNKNOWN }
+    return when {
+        top10 != null && top10 >= 40 && liq != null && liq < 100_000 ->
+            "A few wallets hold a big share and the pool is thin — getting out could be hard."
+        top10 != null && top10 >= 60 ->
+            "Top 10 wallets control most of the supply — they can move this price alone."
+        liq != null && liq < 20_000 ->
+            "The pool is very thin — even a small sell can crash the price."
+        unknowns >= 4 ->
+            "Too much is unknown to trust this yet — treat it as unproven, not safe."
+        risk.score >= 75 -> "No major red flags in the checks we could run — still not a guarantee."
+        risk.score >= 55 -> "Mixed picture — read the warnings below before sizing up."
+        risk.score >= 35 -> "Several warning signs stack up — small size only, if at all."
+        else -> "Warning signs stack up here — walk away unless you know exactly why."
+    }
+}
+
 internal fun marketScopeLine(priceUsd: Double?, marketCapUsd: Double?, fdvUsd: Double?): String {
     val price = priceUsd.validPositiveOrNull()
     val mcap = marketCapUsd.validPositiveOrNull()
