@@ -841,6 +841,7 @@ private fun CheckGuide() {
             style = MaterialTheme.typography.bodyMedium,
             color = MintTextMuted,
             textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 280.dp),
         )
         Spacer(Modifier.height(24.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1329,7 +1330,7 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MintTextMuted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 300.dp),
+                    modifier = Modifier.widthIn(max = 280.dp),
                 )
                 Spacer(Modifier.height(24.dp))
                 Button(

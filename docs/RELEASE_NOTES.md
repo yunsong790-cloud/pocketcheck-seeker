@@ -4,12 +4,12 @@ versionCode 29, versionName 1.1.17. Release publication and demo video are
 separate final steps; README links point at the v1.1.17 release.
 
 APK built: 32,927,855 bytes, SHA-256
-1087c54d79fb10f815485ef972427a3a3db9bbce443e40fc3ea64da1516d2c99,
-77 unit tests passed, 0 failed (Kaggle build v53,
+5e5bbf3d1308893b6d756e39b0bdf6ccdf02b79672d7d4a8bb1a632ff60bd290,
+77 unit tests passed, 0 failed (Kaggle build v54,
 yunshen123/pocketcheck-apk-build).
 Signing certificate SHA-256 fingerprint:
-D8:E4:F8:54:1E:1A:77:A1:C4:0B:81:0C:8C:8B:81:12:A0:5A:7C:AE:76:05:5E:C1:70:18:24:4C:4A:2C:FD:B0
-(appended to the identity worker; old fingerprints retained, 18 total,
+48:84:E5:C5:74:D0:80:88:43:35:9C:7B:49:49:FF:01:67:67:91:8D:73:81:71:72:BF:45:60:2C:40:AA:C9:BD
+(appended to the identity worker; old fingerprints retained, 19 total,
 verified live in assetlinks.json).
 
 v1.1.17 Claude color-review redesign (visual only, no logic changes):
