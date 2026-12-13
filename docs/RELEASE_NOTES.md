@@ -1,3 +1,41 @@
+# PocketCheck v1.1.17 release notes
+
+versionCode 29, versionName 1.1.17. Release publication and demo video are
+separate final steps; README links point at the v1.1.17 release.
+
+APK built: 32,927,855 bytes, SHA-256
+1087c54d79fb10f815485ef972427a3a3db9bbce443e40fc3ea64da1516d2c99,
+77 unit tests passed, 0 failed (Kaggle build v53,
+yunshen123/pocketcheck-apk-build).
+Signing certificate SHA-256 fingerprint:
+D8:E4:F8:54:1E:1A:77:A1:C4:0B:81:0C:8C:8B:81:12:A0:5A:7C:AE:76:05:5E:C1:70:18:24:4C:4A:2C:FD:B0
+(appended to the identity worker; old fingerprints retained, 18 total,
+verified live in assetlinks.json).
+
+v1.1.17 Claude color-review redesign (visual only, no logic changes):
+- Palette: background #0B0D14, card #151925, border #232838, brand indigo
+  #7C7FF5, accent cyan #56C2D6, text #EDEEF3/#A3A8B8/#6B7183, success
+  #3DD68C, warning #F2B544, danger #F2555A. Green means safety/up only;
+  primary buttons are indigo with dark text.
+- No outer glow, no hard-edged background blobs (one faint 8% top glow),
+  no gradient hero or gradient score ring; layering by surface lightness
+  plus hairline borders. Example chips neutral, SOL chip cyan.
+- Empty-state icons: 64dp low-alpha container (14%) + 24% ring + linear
+  icon in page color (Check indigo, Watch amber, Wallet cyan). Header
+  uses the indigo-to-cyan shield mark with no circle badge; launcher
+  icon artwork unchanged.
+- Type: Semibold (600) max, tabular numbers, card corner 16, button/input
+  corner 12, button height 48, card padding 16, bottom bar solid with
+  hairline top border and indigo selection, header divider removed.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key,
+launcher-icon artwork change.
+Not verified: v1.1.17 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.16 release notes
 
 versionCode 28, versionName 1.1.16. Release publication and demo video are

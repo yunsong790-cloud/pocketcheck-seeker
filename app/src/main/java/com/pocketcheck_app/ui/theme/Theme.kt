@@ -5,11 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// v1.1.15 premium deep-space theme (icon blue-violet). Dynamic color is intentionally off so the
-// brand look is identical on every device (judges included).
+// v1.1.17 calm finance-tool theme (Claude color review). Dynamic color is
+// intentionally off so the brand look is identical on every device.
 private val MidnightMintScheme = darkColorScheme(
     primary = MintPrimary,
     onPrimary = MintOnPrimary,
@@ -17,7 +16,7 @@ private val MidnightMintScheme = darkColorScheme(
     onPrimaryContainer = MintPrimary,
     secondary = MintSecondary,
     onSecondary = MintBackground,
-    secondaryContainer = Color(0xFF2A2160),
+    secondaryContainer = MintPrimaryContainer,
     onSecondaryContainer = MintSecondary,
     tertiary = MintSecondary,
     background = MintBackground,
@@ -38,11 +37,11 @@ private val MidnightMintScheme = darkColorScheme(
 )
 
 private val PocketShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )
 
 @Composable

@@ -66,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -83,24 +82,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketcheck_app.ui.theme.MintBorder
-import com.pocketcheck_app.ui.theme.AccentBlue
-import com.pocketcheck_app.ui.theme.AccentDeepViolet
 import com.pocketcheck_app.ui.theme.AccentViolet
-import com.pocketcheck_app.ui.theme.CheckIconEnd
-import com.pocketcheck_app.ui.theme.CheckIconMid
-import com.pocketcheck_app.ui.theme.CheckIconStart
-import com.pocketcheck_app.ui.theme.WalletIconEnd
-import com.pocketcheck_app.ui.theme.WalletIconMid
-import com.pocketcheck_app.ui.theme.WalletIconStart
-import com.pocketcheck_app.ui.theme.WatchIconEnd
-import com.pocketcheck_app.ui.theme.WatchIconMid
-import com.pocketcheck_app.ui.theme.WatchIconStart
-import com.pocketcheck_app.ui.theme.GlassBorder
-import com.pocketcheck_app.ui.theme.GlassSurface
+import com.pocketcheck_app.ui.theme.CheckIconColor
+import com.pocketcheck_app.ui.theme.WatchIconColor
+import com.pocketcheck_app.ui.theme.WalletIconColor
+import com.pocketcheck_app.ui.theme.SecondaryBorder
+import com.pocketcheck_app.ui.theme.FocusBorder
 import com.pocketcheck_app.ui.theme.MintBackground
-import com.pocketcheck_app.ui.theme.MintHeroEnd
-import com.pocketcheck_app.ui.theme.MintHeroMid
-import com.pocketcheck_app.ui.theme.MintHeroStart
 import com.pocketcheck_app.ui.theme.MintNegative
 import com.pocketcheck_app.ui.theme.MintPositive
 import com.pocketcheck_app.ui.theme.MintPrimary
@@ -210,26 +198,30 @@ fun PocketCheckApp(
         return
     }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF0A1030), MintBackground, Color(0xFF070B1E)))
-        )
-    ) {
-        // Soft blue / violet ambient glows (icon-matched), purely decorative.
+    Box(Modifier.fillMaxSize().background(MintBackground)) {
+        // Single faint brand glow at the top (8%, heavily feathered);
+        // no hard-edged color blobs anywhere.
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(AccentViolet.copy(alpha = 0.16f), radius = size.width * 0.55f,
-                center = Offset(size.width * 0.95f, -size.width * 0.10f))
-            drawCircle(AccentBlue.copy(alpha = 0.10f), radius = size.width * 0.45f,
-                center = Offset(-size.width * 0.15f, size.height * 0.35f))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(AccentViolet.copy(alpha = 0.08f), Color.Transparent),
+                    center = Offset(size.width / 2f, 0f),
+                    radius = size.width * 0.9f,
+                ),
+                radius = size.width * 0.9f,
+                center = Offset(size.width / 2f, 0f),
+            )
         }
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = GlassSurface.copy(alpha = 0.86f), tonalElevation = 0.dp) {
+            Column {
+            HorizontalDivider(color = MintBorder)
+            NavigationBar(containerColor = MintBackground, tonalElevation = 0.dp) {
                 val itemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.White,
-                    selectedTextColor = MintTextPrimary,
-                    indicatorColor = AccentViolet.copy(alpha = 0.38f),
+                    selectedIconColor = MintPrimary,
+                    selectedTextColor = MintPrimary,
+                    indicatorColor = MintPrimaryContainer,
                     unselectedIconColor = MintTextMuted,
                     unselectedTextColor = MintTextMuted,
                 )
@@ -253,6 +245,7 @@ fun PocketCheckApp(
                     icon = { Icon(painterResource(R.drawable.ic_wallet), contentDescription = "Wallet") },
                     label = { Text("Wallet") },
                 )
+            }
             }
         }
     ) { innerPadding ->
@@ -289,31 +282,18 @@ fun PocketCheckApp(
 
 @Composable
 private fun PocketHeader() {
-    Column {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(42.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(AccentBlue, AccentViolet, AccentDeepViolet))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_shield), contentDescription = null,
-                tint = Color.White, modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text("PocketCheck", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Scan before you buy.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MintTextMuted,
-            )
-        }
-    }
-    HorizontalDivider(color = GlassBorder.copy(alpha = 0.35f))
+        // Same indigo-to-cyan shield mark as the launcher icon, no circle
+        // badge behind it (one brand mark everywhere).
+        Icon(
+            painterResource(R.drawable.ic_shield_gradient), contentDescription = null,
+            tint = Color.Unspecified, modifier = Modifier.size(28.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text("PocketCheck", style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -345,14 +325,9 @@ private fun PocketCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(22.dp), ambientColor = AccentDeepViolet, spotColor = AccentDeepViolet)
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(GlassBorder.copy(alpha = 0.75f), MintBorder.copy(alpha = 0.35f), AccentViolet.copy(alpha = 0.45f))),
-                RoundedCornerShape(22.dp),
-            ),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor.copy(alpha = 0.94f)),
+            .border(1.dp, MintBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) { content() }
 }
@@ -413,18 +388,22 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Box(
                 Modifier.fillMaxWidth()
-                    .shadow(18.dp, RoundedCornerShape(26.dp), ambientColor = AccentDeepViolet, spotColor = AccentViolet)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Brush.linearGradient(listOf(MintHeroStart, MintHeroMid, MintHeroEnd),
-                        start = Offset(0f, 0f), end = Offset(900f, 620f)))
-                    .border(1.dp, Brush.linearGradient(listOf(AccentBlue.copy(alpha = 0.7f), AccentViolet.copy(alpha = 0.7f))), RoundedCornerShape(26.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MintSurface)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(MintPrimary.copy(alpha = 0.10f), Color.Transparent),
+                            center = Offset(0f, 0f), radius = 520f,
+                        )
+                    )
+                    .border(1.dp, MintBorder, RoundedCornerShape(16.dp))
             ) {
-                Column(Modifier.padding(24.dp)) {
+                Column(Modifier.padding(16.dp)) {
                     Text("Check any Solana token", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -436,8 +415,8 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onScan,
-                            modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp),
                         ) {
                             Icon(painterResource(R.drawable.ic_qr), contentDescription = null, modifier = Modifier.size(19.dp))
@@ -446,9 +425,9 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
                         }
                         OutlinedButton(
                             onClick = onPaste,
-                            modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color(0xFF3A4A5E)),
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, SecondaryBorder),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
                             contentPadding = PaddingValues(horizontal = 12.dp),
                         ) {
@@ -470,13 +449,13 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
                 solPrice?.let {
                     Surface(
                         shape = CircleShape,
-                        color = MintPrimaryContainer,
-                        border = BorderStroke(1.dp, MintPrimary.copy(alpha = 0.45f)),
+                        color = MintSecondary.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, MintSecondary.copy(alpha = 0.35f)),
                     ) {
                         Text(
                             "SOL ${fmtUsd(it)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MintPrimary,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MintSecondary,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
@@ -494,7 +473,7 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
                 PocketCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(error!!, color = MintNegative, style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { load() }, shape = RoundedCornerShape(16.dp)) { Text("Retry") }
+                        Button(onClick = { load() }, shape = RoundedCornerShape(12.dp)) { Text("Retry") }
                     }
                 }
             }
@@ -523,7 +502,7 @@ fun HomeScreen(onPoolClick: (String, String?) -> Unit, onScan: () -> Unit, onPas
 @Composable
 private fun PoolCard(pool: Pool, riskScore: Int? = null, onClick: () -> Unit) {
     PocketCard(Modifier.clickable { onClick() }) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     pool.name,
@@ -533,9 +512,9 @@ private fun PoolCard(pool: Pool, riskScore: Int? = null, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 riskScore?.let { sc ->
-                    val c = when { sc >= 75 -> MintPositive; sc >= 55 -> MintWarning; sc >= 35 -> Color(0xFFFF9E57); else -> MintNegative }
+                    val c = when { sc >= 75 -> MintPositive; sc >= 55 -> MintWarning; sc >= 35 -> MintWarning; else -> MintNegative }
                     Surface(shape = CircleShape, color = c.copy(alpha = 0.14f)) {
-                        Text("Score $sc", color = c, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                        Text("Score $sc", color = c, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                     Spacer(Modifier.width(6.dp))
@@ -673,7 +652,7 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         contentPadding = PaddingValues(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             OutlinedTextField(
@@ -709,12 +688,12 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
                 } else null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = MintSurface,
-                    focusedContainerColor = MintSurface,
+                    focusedContainerColor = MintSurfaceHigh,
                     unfocusedBorderColor = MintBorder,
-                    focusedBorderColor = MintPrimary,
+                    focusedBorderColor = FocusBorder,
                 ),
             )
             inputHint?.let { hint ->
@@ -725,13 +704,15 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { check(input) }, enabled = !loading,
-                    modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
                 ) { Text("Check token") }
                 OutlinedButton(
                     onClick = onScan,
-                    modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, SecondaryBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
                 ) {
                     Icon(painterResource(R.drawable.ic_qr), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -773,8 +754,10 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
                             WatchStore.remove(context, r.address)
                             watched = false
                         },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, SecondaryBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
                     ) { Text("Remove from watchlist") }
                 } else {
                     Button(
@@ -789,8 +772,8 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
                             WatchWorker.schedule(context)
                             watched = true
                         },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_bell), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
@@ -825,12 +808,13 @@ fun CheckScreen(initialAddress: String?, initialPoolAddress: String? = null, che
 private fun ExampleChip(label: String, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
-        color = MintPrimaryContainer,
+        color = MintSurfaceHigh,
+        border = BorderStroke(1.dp, MintBorder),
         modifier = Modifier.clickable { onClick() },
     ) {
         Text(
             label,
-            color = MintPrimary,
+            color = MintTextSecondary,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
@@ -844,14 +828,14 @@ private fun CheckGuide() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(CheckIconStart, CheckIconMid, CheckIconEnd))).border(1.5.dp, CheckIconStart.copy(alpha = 0.65f), CircleShape),
+            Modifier.size(64.dp).clip(CircleShape).background(CheckIconColor.copy(alpha = 0.14f)).border(1.dp, CheckIconColor.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
+            Icon(painterResource(R.drawable.ic_shield_outline), contentDescription = null, tint = CheckIconColor, modifier = Modifier.size(30.dp))
         }
-        Spacer(Modifier.height(20.dp))
-        Text("Check a token", style = MaterialTheme.typography.titleMedium, fontSize = 20.sp)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(16.dp))
+        Text("Check a token", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
         Text(
             "Understand the risks before you buy.",
             style = MaterialTheme.typography.bodyMedium,
@@ -891,16 +875,9 @@ private fun ScoreRing(score: Int, color: Color) {
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
             val sweep = 360f * (score.coerceIn(0, 100) / 100f)
-            // Glow pass, then gradient arc (score color into violet).
+            // Solid semantic arc only; no glow pass.
             drawArc(
-                color = color.copy(alpha = 0.28f),
-                startAngle = -90f, sweepAngle = sweep, useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(size.width - stroke, size.height - stroke),
-                style = Stroke(width = stroke * 2.1f, cap = StrokeCap.Round),
-            )
-            drawArc(
-                brush = Brush.sweepGradient(listOf(color, AccentViolet, color)),
+                color = color,
                 startAngle = -90f, sweepAngle = sweep, useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = Size(size.width - stroke, size.height - stroke),
@@ -908,7 +885,7 @@ private fun ScoreRing(score: Int, color: Color) {
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$score", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 40.sp, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
+            Text("$score", fontSize = 36.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
             Text("/100", style = MaterialTheme.typography.bodySmall, color = MintTextMuted)
         }
     }
@@ -927,7 +904,7 @@ private fun EvidenceSection(
     // Explanation expands on tap; sources merge into one footer line.
     var expanded by remember(title) { mutableStateOf<Set<Int>>(emptySet()) }
     PocketCard(containerColor = containerColor) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(iconRes), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
@@ -995,7 +972,7 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
     val scoreColor = when {
         risk.score >= 75 -> MintPositive
         risk.score >= 55 -> MintWarning
-        risk.score >= 35 -> Color(0xFFFF9E57)
+        risk.score >= 35 -> MintWarning
         else -> MintNegative
     }
     val warnings = risk.evidence.filter { it.status == EvidenceStatus.RISK }
@@ -1003,9 +980,9 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
     val unknowns = risk.evidence.filter { it.status == EvidenceStatus.UNKNOWN }
     val checkedTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(r.checkedAtEpochMs))
     val verdictShort = risk.verdict.substringBefore(" —")
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PocketCard {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         r.name,
@@ -1099,7 +1076,7 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
         ShareResultButton(r, risk)
         r.topPool?.let { p ->
             PocketCard {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Market details", style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Selected pool: ${p.name} · ${dexDisplayName(p.dex)}",
@@ -1124,12 +1101,12 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Liquidity", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
-                            Text(fmtUsd(p.reserveUsd), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            Text(fmtUsd(p.reserveUsd), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("24h volume", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
-                            Text(fmtUsd(p.volume24h), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            Text(fmtUsd(p.volume24h), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                         }
                     }
@@ -1138,7 +1115,7 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
                             Text("24h change", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
                             Text(
                                 if (r.poolIsQuote) "—" else p.change24h?.let { fmtPct(it) } ?: "—",
-                                fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 color = when {
                                     r.poolIsQuote || p.change24h == null -> MintTextSecondary
@@ -1150,7 +1127,7 @@ fun ReportCard(r: TokenReport, risk: RiskResult) {
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Pool age", style = MaterialTheme.typography.labelSmall, color = MintTextMuted)
-                            Text(fmtAgeCompact(p.ageDays).removeSuffix(" old"), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            Text(fmtAgeCompact(p.ageDays).removeSuffix(" old"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                         }
                     }
@@ -1180,7 +1157,7 @@ private fun SparklineCard(r: TokenReport) {
     // Quote-side pool: never draw the other token's price; say so plainly.
     if (r.poolIsQuote) {
         PocketCard {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Price, last 24h", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Chart unavailable: the selected pool quotes this token, so its price history belongs to the other token.",
@@ -1192,12 +1169,12 @@ private fun SparklineCard(r: TokenReport) {
     }
     if (!shouldShowSparkline(r.poolIsQuote, closes.size)) return // honest hide when OHLCV unavailable
     PocketCard {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Price · 24h", style = MaterialTheme.typography.titleSmall)
                 val pct = if (closes.first() != 0.0) (closes.last() / closes.first() - 1) * 100 else 0.0
                 Text(fmtPct(pct), color = if (pct >= 0) MintPositive else MintNegative,
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold)
             }
             val up = closes.last() >= closes.first()
             val line = if (up) MintPositive else MintNegative
@@ -1212,7 +1189,7 @@ private fun SparklineCard(r: TokenReport) {
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 path.lineTo(size.width, size.height); path.lineTo(0f, size.height); path.close()
-                drawPath(path, Brush.verticalGradient(listOf(line.copy(alpha = 0.32f), line.copy(alpha = 0.02f))))
+                drawPath(path, Brush.verticalGradient(listOf(line.copy(alpha = 0.16f), line.copy(alpha = 0.02f))))
                 val span = if (max > min) max - min else 1.0
                 val stepX = size.width / (closes.size - 1)
                 var prev: Offset? = null
@@ -1240,16 +1217,15 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
                     val shader = android.graphics.LinearGradient(
                         0f, 0f, 1080f, 720f,
                         intArrayOf(
-                            android.graphics.Color.rgb(13, 20, 56),
-                            android.graphics.Color.rgb(59, 42, 122),
-                            android.graphics.Color.rgb(11, 58, 92),
+                            android.graphics.Color.rgb(11, 13, 20),
+                            android.graphics.Color.rgb(21, 25, 37),
                         ),
                         null, android.graphics.Shader.TileMode.CLAMP,
                     )
                     canvas.drawRect(0f, 0f, 1080f, 720f, Paint().apply { this.shader = shader })
                 }
-                val paint = Paint().apply { isAntiAlias = true; color = android.graphics.Color.WHITE }
-                paint.textSize = 64f; paint.isFakeBoldText = true
+                val paint = Paint().apply { isAntiAlias = true; color = android.graphics.Color.rgb(237, 238, 243) }
+                paint.textSize = 64f; paint.isFakeBoldText = false
                 canvas.drawText("PocketCheck", 64f, 120f, paint)
                 paint.textSize = 52f
                 var titleLine = "${r.name} (${r.symbol})"
@@ -1257,22 +1233,21 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
                     titleLine = titleLine.dropLast(2).trimEnd() + "…"
                 }
                 canvas.drawText(titleLine, 64f, 230f, paint)
-                paint.textSize = 34f; paint.isFakeBoldText = false; paint.color = android.graphics.Color.LTGRAY
+                paint.textSize = 34f; paint.isFakeBoldText = false; paint.color = android.graphics.Color.rgb(163, 168, 184)
                 canvas.drawText(
                     "Mint ${shortAddress(r.address)}" +
                         (r.topPool?.address?.let { " · Pool ${shortAddress(it)}" } ?: ""),
                     64f, 282f, paint,
                 )
-                paint.color = android.graphics.Color.WHITE; paint.isFakeBoldText = true
+                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.isFakeBoldText = false
                 paint.textSize = 150f
                 paint.color = when {
-                    risk.score >= 75 -> android.graphics.Color.rgb(64, 224, 160)
-                    risk.score >= 55 -> android.graphics.Color.rgb(255, 193, 7)
-                    risk.score >= 35 -> android.graphics.Color.rgb(255, 158, 87)
-                    else -> android.graphics.Color.rgb(255, 107, 107)
+                    risk.score >= 75 -> android.graphics.Color.rgb(61, 214, 140)
+                    risk.score >= 35 -> android.graphics.Color.rgb(242, 181, 68)
+                    else -> android.graphics.Color.rgb(242, 85, 90)
                 }
                 canvas.drawText("${risk.score}/100", 64f, 440f, paint)
-                paint.color = android.graphics.Color.WHITE; paint.textSize = 38f; paint.isFakeBoldText = false
+                paint.color = android.graphics.Color.rgb(237, 238, 243); paint.textSize = 38f; paint.isFakeBoldText = false
                 // Full plain-English verdict, wrapped.
                 val words = risk.verdict.split(" ")
                 var line = ""; var y = 502f
@@ -1282,7 +1257,7 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
                     } else line = if (line.isEmpty()) w else "$line $w"
                 }
                 if (line.isNotEmpty() && y < 630f) canvas.drawText(line, 64f, y, paint)
-                paint.textSize = 26f; paint.color = android.graphics.Color.LTGRAY
+                paint.textSize = 26f; paint.color = android.graphics.Color.rgb(163, 168, 184)
                 val unknownN = risk.evidence.count { it.status == EvidenceStatus.UNKNOWN }
                 val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(r.checkedAtEpochMs))
                 canvas.drawText("$unknownN unknown check(s) · Checked $time · CoinGecko data · Not financial advice", 64f, 680f, paint)
@@ -1311,8 +1286,10 @@ private fun ShareResultButton(r: TokenReport, risk: RiskResult) {
                 context.startActivity(Intent.createChooser(send, "Share PocketCheck result"))
             }
         },
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, SecondaryBorder),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
     ) { Text("Share this result") }
 }
 
@@ -1323,7 +1300,7 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Text("Watchlist", style = MaterialTheme.typography.headlineSmall)
@@ -1339,14 +1316,14 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(WatchIconStart, WatchIconMid, WatchIconEnd))).border(1.5.dp, WatchIconStart.copy(alpha = 0.65f), CircleShape),
+                    Modifier.size(64.dp).clip(CircleShape).background(WatchIconColor.copy(alpha = 0.14f)).border(1.dp, WatchIconColor.copy(alpha = 0.24f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                    Icon(painterResource(R.drawable.ic_bell_outline), contentDescription = null, tint = WatchIconColor, modifier = Modifier.size(30.dp))
                 }
-                Spacer(Modifier.height(20.dp))
-                Text("No tokens watched yet", style = MaterialTheme.typography.titleMedium, fontSize = 20.sp)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(16.dp))
+                Text("No tokens watched yet", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "Add a token to get alerts about price swings and score changes.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -1357,12 +1334,12 @@ fun WatchScreen(onOpen: (String, String?) -> Unit, onCheckTab: () -> Unit) {
                 Spacer(Modifier.height(24.dp))
                 Button(
                     onClick = onCheckTab,
-                    modifier = Modifier.height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
                 ) { Text("Check a token") }
                 Spacer(Modifier.height(24.dp))
                 PocketCard {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 painterResource(R.drawable.ic_bell),
@@ -1447,7 +1424,7 @@ fun WalletScreen(
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       item { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Wallet", style = MaterialTheme.typography.headlineSmall)
@@ -1459,18 +1436,18 @@ fun WalletScreen(
       } }
       item { Column(
             Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
         Box(
-            Modifier.size(84.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(WalletIconStart, WalletIconMid, WalletIconEnd))).border(1.5.dp, WalletIconStart.copy(alpha = 0.65f), CircleShape),
+            Modifier.size(64.dp).clip(CircleShape).background(WalletIconColor.copy(alpha = 0.14f)).border(1.dp, WalletIconColor.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+            Icon(painterResource(R.drawable.ic_wallet_outline), contentDescription = null, tint = WalletIconColor, modifier = Modifier.size(30.dp))
         }
         Text(
             if (state.address == null) "Connect your Seeker wallet" else "Your Seeker wallet",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
         Text(
@@ -1487,7 +1464,7 @@ fun WalletScreen(
                 Text("Message signing only. No transaction fees.", style = MaterialTheme.typography.bodyMedium, color = MintTextSecondary)
             }
             PocketCard {
-                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("After connecting", style = MaterialTheme.typography.titleSmall)
                     listOf(
                         "Holdings health check" to "Every mainnet token scored, riskiest first to review.",
@@ -1525,8 +1502,8 @@ fun WalletScreen(
             Button(
                 onClick = { onSign("PocketCheck: I checked before I bought. ${System.currentTimeMillis()}") },
                 enabled = !state.isLoading,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
             ) { Text("Sign PocketCheck message") }
             OutlinedButton(
                 onClick = {
@@ -1593,8 +1570,10 @@ fun WalletScreen(
                     }
                 },
                 enabled = !state.isLoading && !holdingsLoading,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, SecondaryBorder),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
             ) { Text(if (holdingsLoading) "Checking mainnet holdings…" else "Check my holdings (mainnet)") }
             holdingsProgress?.let { progress ->
                 Text(progress, style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
@@ -1684,8 +1663,10 @@ fun WalletScreen(
             }
             OutlinedButton(
                 onClick = onDisconnect, enabled = !state.isLoading,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, SecondaryBorder),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MintTextPrimary),
             ) { Text("Disconnect") }
         }
         if (state.isLoading) CircularProgressIndicator(color = MintPrimary)

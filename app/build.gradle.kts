@@ -13,8 +13,8 @@ android {
         applicationId = "com.pocketcheck_app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 28
-        versionName = "1.1.16"
+        versionCode = 29
+        versionName = "1.1.17"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

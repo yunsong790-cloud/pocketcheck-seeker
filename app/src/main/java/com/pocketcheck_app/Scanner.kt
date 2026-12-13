@@ -164,11 +164,11 @@ fun QrScanner(onFound: (String) -> Unit, onClose: () -> Unit) {
                     .align(Alignment.Center)
                     .padding(horizontal = 28.dp)
                     .fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MintSurface,
             ) {
                 Column(
-                    Modifier.padding(22.dp),
+                    Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -258,7 +258,8 @@ fun QrScanner(onFound: (String) -> Unit, onClose: () -> Unit) {
                 enabled = !readingImage,
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp),
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = Color.Black.copy(alpha = 0.58f),
                     contentColor = Color.White,
@@ -277,7 +278,8 @@ fun QrScanner(onFound: (String) -> Unit, onClose: () -> Unit) {
                 onClick = onClose,
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp),
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MintPrimary,
                     contentColor = MintOnPrimary,

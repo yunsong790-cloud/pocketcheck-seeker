@@ -2,41 +2,40 @@ package com.pocketcheck_app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// v1.1.15 premium palette, matched to the blue-violet shield launcher icon:
-// deep-space blue base, blue-to-violet gradient accents, mint reserved for
-// the primary action and pass/positive states only.
-val MintBackground = Color(0xFF050816)
-val MintSurface = Color(0xFF111831)
-val MintSurfaceHigh = Color(0xFF1B2447)
-val MintBorder = Color(0xFF2C3A6E)
-val MintPrimary = Color(0xFF54E5BC)
-val MintOnPrimary = Color(0xFF06271F)
-val MintPrimaryContainer = Color(0xFF123B34)
-val MintSecondary = Color(0xFFA78BFA)
-val MintTextPrimary = Color(0xFFF4F6FF)
-val MintTextSecondary = Color(0xFFB9C2DE)
-val MintTextMuted = Color(0xFF8E99BC)
-val MintPositive = Color(0xFF43D9A3)
-val MintWarning = Color(0xFFFFC568)
-val MintNegative = Color(0xFFFF7785)
-val MintWarningContainer = Color(0xFF33281A)
-val MintErrorContainer = Color(0xFF3A1F33)
-val MintHeroStart = Color(0xFF1D2A6B)
-val MintHeroMid = Color(0xFF3B2A7A)
-val MintHeroEnd = Color(0xFF0B3A5C)
-val AccentBlue = Color(0xFF38BDF8)
-val AccentViolet = Color(0xFF8B7CFF)
-val AccentDeepViolet = Color(0xFF6D28D9)
-// v1.1.16 per-tab identity gradients for the large empty-state icons:
-// Check = blue, Watch = orange, Wallet = violet (home keeps blue-violet).
-val CheckIconStart = Color(0xFF38BDF8)
-val CheckIconMid = Color(0xFF2563EB)
-val CheckIconEnd = Color(0xFF1E3A8A)
-val WatchIconStart = Color(0xFFFBBF24)
-val WatchIconMid = Color(0xFFF97316)
-val WatchIconEnd = Color(0xFFC2410C)
-val WalletIconStart = Color(0xFFC084FC)
-val WalletIconMid = Color(0xFF9333EA)
-val WalletIconEnd = Color(0xFF581C87)
-val GlassSurface = Color(0xFF141C3A)
-val GlassBorder = Color(0xFF46579B)
+// v1.1.17 palette per Claude color review: near-black cool-blue base,
+// single indigo brand color, cyan accent, green reserved for safety/up.
+// Layering comes from surface lightness + hairline borders, no outer glow.
+val MintBackground = Color(0xFF0B0D14)
+val MintSurface = Color(0xFF151925)
+val MintSurfaceHigh = Color(0xFF1B2030)
+val MintBorder = Color(0xFF232838)
+val MintPrimary = Color(0xFF7C7FF5)
+val MintPrimaryPressed = Color(0xFF6A6DE6)
+val MintOnPrimary = Color(0xFF0B0D14)
+val MintPrimaryContainer = Color(0xFF1F2142)
+val MintSecondary = Color(0xFF56C2D6)
+val MintTextPrimary = Color(0xFFEDEEF3)
+val MintTextSecondary = Color(0xFFA3A8B8)
+val MintTextMuted = Color(0xFF6B7183)
+val MintPositive = Color(0xFF3DD68C)
+val MintPositiveContainer = Color(0xFF11291F)
+val MintWarning = Color(0xFFF2B544)
+val MintWarningContainer = Color(0xFF2B2312)
+val MintNegative = Color(0xFFF2555A)
+val MintErrorContainer = Color(0xFF2E1517)
+val FocusBorder = Color(0xFF3A3F5C)
+val SecondaryBorder = Color(0xFF2E3448)
+// Hero is a plain surface now; kept as aliases so call sites stay simple.
+val MintHeroStart = MintSurface
+val MintHeroMid = MintSurface
+val MintHeroEnd = MintSurface
+val AccentBlue = Color(0xFF56C2D6)
+val AccentViolet = Color(0xFF7C7FF5)
+val AccentDeepViolet = Color(0xFF6A6DE6)
+// v1.1.17 per-tab icon colors, all from the same palette (low-alpha
+// container + linear icon): Check = indigo, Watch = amber, Wallet = cyan.
+val CheckIconColor = Color(0xFF7C7FF5)
+val WatchIconColor = Color(0xFFF2B544)
+val WalletIconColor = Color(0xFF56C2D6)
+val GlassSurface = Color(0xFF0B0D14)
+val GlassBorder = Color(0xFF232838)
