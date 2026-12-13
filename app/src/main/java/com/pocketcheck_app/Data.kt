@@ -1109,6 +1109,17 @@ fun fmtUsd(v: Double?): String {
     }
 }
 
+// Compact price for list cards: max ~4 significant figures so tiny prices
+// stay short ($0.001499, not $0.00149889). Full precision stays in reports.
+fun fmtPriceCompact(v: Double?): String {
+    if (v == null || !v.isFinite()) return "—"
+    val a = abs(v)
+    if (a >= 0.01 || a == 0.0) return fmtUsd(v)
+    val decimals = (kotlin.math.ceil(-kotlin.math.log10(a)).toInt() + 3).coerceIn(4, 10)
+    val s = "%.${decimals}f".format(v).trimEnd('0').trimEnd('.')
+    return if (s == "0" || s == "-0") fmtUsd(v) else "$" + s
+}
+
 fun fmtPct(v: Double): String {
     if (!v.isFinite()) return "—"
     val rounded = "%.1f".format(v)

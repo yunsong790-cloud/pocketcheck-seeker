@@ -1,3 +1,37 @@
+# PocketCheck v1.1.14 release notes
+
+versionCode 26, versionName 1.1.14. Release publication and demo video are
+separate final steps; README links point at the v1.1.14 release.
+
+APK built: 32,923,975 bytes, SHA-256
+3baf7f08160bb9a6709e157d4383ca5bb5234172a18092dc18c8cea0bdf4389c,
+77 unit tests passed, 0 failed (Kaggle build v50,
+yunshen123/pocketcheck-apk-build).
+Signing certificate SHA-256 fingerprint:
+E8:B4:76:D4:F4:F5:B4:54:8B:E1:B2:C7:04:57:08:51:C1:4C:53:2B:34:4C:9A:E6:10:2D:22:5E:40:13:54:E4
+(appended to the identity worker; old fingerprints retained, 15 total,
+verified live in assetlinks.json).
+
+v1.1.14 UI declutter (Jupiter safety-card / Phantom reference):
+- Evidence checks are one line each (icon + name + value); explanation
+  expands on tap; sources merge into one footer line per card.
+- Score card keeps one verdict sentence plus one meta line
+  (checks count / risk signals / unknown), no repeated lines.
+- Market details is a two-column grid of big numbers with small labels
+  (liquidity, 24h volume, 24h change, pool age).
+- Price chart shows colored 24h change and an area fill under the line.
+- Home copy shortened; list prices use compact ~4-significant-figure
+  formatting (full precision stays in reports).
+- Wallet disconnected state fills the blank with an "After connecting"
+  card; copy shortened. No scoring or data logic changed.
+
+Not done in this version (separate final steps / decisions): GitHub Release,
+demo video, Superteam submission update, formal release signing key.
+Not verified: v1.1.14 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
+
 # PocketCheck v1.1.13 release notes
 
 versionCode 25, versionName 1.1.13. Release publication and demo video are
