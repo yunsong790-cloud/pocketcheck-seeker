@@ -77,7 +77,7 @@ class V1111ReviewFixesTest {
             scoreToken(perfect(fdv = -100.0)).evidence.first { it.title == "Solana FDV vs liquidity" }.status)
         assertEquals(EvidenceStatus.UNKNOWN,
             scoreToken(perfect(createdAt = "2999-01-01T00:00:00Z"))
-                .evidence.first { it.title == "Selected pool age" }.status)
+                .evidence.first { it.title == "Token age" }.status)
     }
 
     @Test fun reserveVolumeBoundaryHasNoCliff() {

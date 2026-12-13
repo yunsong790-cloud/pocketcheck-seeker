@@ -192,6 +192,7 @@ object Api {
                 candidates.none { it.pool.address == preferredPoolAddress },
             authoritySource = if (mintInfo?.mintAuthority != null) "Solana mainnet RPC (mint account)" else "CoinGecko token info",
             oldestPoolCreatedAt = candidates.map { it.pool.createdAt }.filter { it.isNotBlank() }.minOrNull(),
+            tokenAge = tokenAge(address, candidates.map { it.pool.createdAt }.filter { it.isNotBlank() }.minOrNull()),
         )
     }
 
@@ -311,6 +312,62 @@ object Api {
             unparsedAccounts = unparsed,
             totalPrograms = programs.size,
         )
+    }
+
+    // Per-token USD price for holdings valuation. Null = quote failed;
+    // such holdings sort last and are shown as value unknown, never $0.
+    suspend fun tokenPriceUsd(mint: String): Double? = try {
+        val proxy = BuildConfig.PROXY_BASE_URL.trimEnd('/')
+        val primary = if (proxy.isNotEmpty()) "$proxy/onchain/networks/solana/tokens/$mint"
+            else "$GT/networks/solana/tokens/$mint"
+        val fallback = if (proxy.isNotEmpty()) "$GT/networks/solana/tokens/$mint" else null
+        getWithFallback(primary, fallback)
+            .optJSONObject("data")?.optJSONObject("attributes")
+            ?.optString("price_usd")?.toFiniteDoubleOrNull().validPositiveOrNull()
+    } catch (e: Exception) { null }
+
+    // Token age from chain history: walk getSignaturesForAddress for the
+    // mint backwards (bounded pages). Reaching the end proves the oldest
+    // signature ~ creation (exact). Hitting the page cap only proves a
+    // lower bound. The oldest known pool also proves the token existed
+    // then, so it raises the lower bound. Null = nothing proven; scoring
+    // then falls back to selected-pool age, honestly labeled as pool age.
+    suspend fun tokenAge(address: String, oldestPoolCreatedAt: String?): TokenAge? {
+        var sigAgeDays: Double? = null
+        var sigExact = false
+        try {
+            var before: String? = null
+            var oldestBlockTime: Long? = null
+            for (page in 0 until 5) {
+                val opts = if (before == null) """{"limit":1000}"""
+                    else """{"limit":1000,"before":"$before"}"""
+                val root = rpc(
+                    "https://api.mainnet-beta.solana.com",
+                    """{"jsonrpc":"2.0","id":1,"method":"getSignaturesForAddress","params":["$address",$opts]}""",
+                )
+                if (root.has("error") && !root.isNull("error")) break
+                val arr = root.optJSONArray("result") ?: break
+                if (arr.length() == 0) { sigExact = oldestBlockTime != null; break }
+                val last = arr.optJSONObject(arr.length() - 1)
+                val bt = last?.optLong("blockTime", 0L)?.takeIf { it > 0 }
+                if (bt != null) oldestBlockTime = bt
+                before = last?.optString("signature")?.takeIf { it.isNotBlank() }
+                if (arr.length() < 1000) { sigExact = oldestBlockTime != null; break }
+                if (before == null) break
+            }
+            val bt = oldestBlockTime
+            if (bt != null) {
+                sigAgeDays = ((Instant.now().epochSecond - bt) / 86400.0)
+                    .takeIf { it.isFinite() && it >= 0 }
+            }
+        } catch (e: Exception) { /* fall through to pool lower bound */ }
+        val poolAgeDays = try {
+            oldestPoolCreatedAt?.let {
+                ((Instant.now().epochSecond - Instant.parse(it).epochSecond) / 86400.0)
+                    .takeIf { d -> d.isFinite() && d >= 0 }
+            }
+        } catch (e: Exception) { null }
+        return resolveTokenAge(sigAgeDays, sigExact, poolAgeDays)
     }
 
     // 24h hourly closes for the mini chart, via the proxy (key stays server-side)
@@ -459,7 +516,32 @@ internal fun selectPoolCandidate(
         ?.copy(reserveSuspect = true)
 }
 
-data class Holding(val mint: String, val amount: Double)
+data class Holding(val mint: String, val amount: Double, val priceUsd: Double? = null) {
+    // Null when the quote failed: unknown value, never treated as $0.
+    val valueUsd: Double? get() = priceUsd.validPositiveOrNull()?.let { p ->
+        (amount * p).takeIf { it.isFinite() && it >= 0 }
+    }
+}
+
+// Holdings sorted by USD value descending; unknown-value holdings last
+// (among themselves by quantity). This decides which 10 get scored/shown.
+internal fun sortHoldingsByValue(holdings: List<Holding>): List<Holding> =
+    holdings.sortedWith(
+        compareBy<Holding> { it.valueUsd == null }
+            .thenByDescending { it.valueUsd ?: 0.0 }
+            .thenByDescending { it.amount },
+    )
+
+// Token age in days. exact=false means a proven lower bound ("at least").
+data class TokenAge(val days: Double, val exact: Boolean)
+
+internal fun resolveTokenAge(sigAgeDays: Double?, sigExact: Boolean, oldestPoolAgeDays: Double?): TokenAge? {
+    val sig = sigAgeDays?.takeIf { it.isFinite() && it >= 0 }
+    val pool = oldestPoolAgeDays?.takeIf { it.isFinite() && it >= 0 }
+    if (sig != null && sigExact) return TokenAge(maxOf(sig, pool ?: 0.0), exact = true)
+    val lower = listOfNotNull(sig, pool).maxOrNull() ?: return null
+    return TokenAge(lower, exact = false)
+}
 data class MintAccountInfo(val extensions: List<String>?, val mintAuthority: String?, val freezeAuthority: String?)
 
 // Mainnet holdings plus completeness: isComplete=false means one token
@@ -536,6 +618,7 @@ data class TokenReport(
     val requestedPoolUnavailable: Boolean = false,
     val authoritySource: String = "CoinGecko token info",
     val oldestPoolCreatedAt: String? = null,
+    val tokenAge: TokenAge? = null,
 )
 
 enum class EvidenceStatus { NORMAL, RISK, UNKNOWN }
@@ -743,16 +826,35 @@ fun scoreToken(r: TokenReport): RiskResult {
             )
         }
 
-        val ageDays = pool.ageDays
-        if (ageDays == null) {
-            add(0, EvidenceStatus.UNKNOWN, "Selected pool age", "Unavailable", "CoinGecko did not return a usable pool creation time.", poolData)
-        } else {
+        // Token age first (chain history / oldest pool lower bound). A
+        // lower bound can earn credit but never a "brand new" penalty.
+        // Only when token age is unproven (or a tiny lower bound) do we
+        // fall back to selected-pool age, honestly labeled as pool age.
+        val tAge = r.tokenAge
+        if (tAge != null && (tAge.exact || tAge.days >= 7)) {
+            val label = if (tAge.exact) fmtAge(tAge.days) else "at least ${fmtAge(tAge.days)}"
+            val note = if (tAge.exact) "Oldest on-chain activity for this mint."
+                else "Proven lower bound from chain history / oldest known pool; the token may be older."
             when {
-                ageDays > 180 -> add(6, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 180 days.", poolData)
-                ageDays > 30 -> add(3, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 30 days.", poolData)
-                ageDays < 2 -> add(-10, EvidenceStatus.RISK, "Selected pool age", fmtAge(ageDays), "The selected pool is brand new.", poolData)
-                ageDays < 7 -> add(-5, EvidenceStatus.RISK, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is less than a week old.", poolData)
-                else -> add(0, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is at least a week old.", poolData)
+                tAge.days > 180 -> add(6, EvidenceStatus.NORMAL, "Token age", label, "Token has existed for more than 180 days. $note", "Solana mainnet RPC")
+                tAge.days > 30 -> add(3, EvidenceStatus.NORMAL, "Token age", label, "Token has existed for more than 30 days. $note", "Solana mainnet RPC")
+                tAge.exact && tAge.days < 2 -> add(-10, EvidenceStatus.RISK, "Token age", label, "Token is brand new. $note", "Solana mainnet RPC")
+                tAge.exact && tAge.days < 7 -> add(-5, EvidenceStatus.RISK, "Token age", label, "Token is less than a week old. $note", "Solana mainnet RPC")
+                else -> add(0, EvidenceStatus.NORMAL, "Token age", label, "Token is at least a week old. $note", "Solana mainnet RPC")
+            }
+        } else {
+            val ageDays = pool.ageDays
+            if (ageDays == null) {
+                add(0, EvidenceStatus.UNKNOWN, "Token age", "Unavailable", "Token creation time could not be proven and CoinGecko did not return a usable pool creation time.", poolData)
+            } else {
+                val note = "Token creation time could not be proven, so this is the selected pool's age, not the token's."
+                when {
+                    ageDays > 180 -> add(6, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 180 days. $note", poolData)
+                    ageDays > 30 -> add(3, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool has existed for more than 30 days. $note", poolData)
+                    ageDays < 2 -> add(-10, EvidenceStatus.RISK, "Selected pool age", fmtAge(ageDays), "The selected pool is brand new. $note", poolData)
+                    ageDays < 7 -> add(-5, EvidenceStatus.RISK, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is less than a week old. $note", poolData)
+                    else -> add(0, EvidenceStatus.NORMAL, "Selected pool age", "${ageDays.toInt()} days", "The selected pool is at least a week old. $note", poolData)
+                }
             }
         }
 

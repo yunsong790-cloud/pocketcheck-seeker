@@ -1396,15 +1396,28 @@ fun WalletScreen(
                     holdingsJob?.cancel()
                     val seq = ++holdingsSeq
                     holdingsJob = walletScope.launch {
-                        // Mainnet holdings (real tokens), scored one by one.
+                        // Mainnet holdings (real tokens): quote each mint,
+                        // sort by USD value (unknown value last), then
+                        // score the top 10 by value.
                         val found = Api.walletHoldings(addr)
                         if (seq != holdingsSeq || state.address != addr) return@launch
-                        holdingsResult = found
+                        val gate = Semaphore(4)
+                        val priced = if (found == null) null else {
+                            val quotes = coroutineScope {
+                                found.holdings.take(50).map { h ->
+                                    async { gate.withPermit { h.mint to Api.tokenPriceUsd(h.mint) } }
+                                }.awaitAll().toMap()
+                            }
+                            if (seq != holdingsSeq || state.address != addr) return@launch
+                            found.copy(holdings = sortHoldingsByValue(
+                                found.holdings.map { it.copy(priceUsd = quotes[it.mint]) },
+                            ))
+                        }
+                        holdingsResult = priced
                         holdingsChecked = true
                         holdingsLoading = false
-                        val gate = Semaphore(4)
                         coroutineScope {
-                            found?.holdings?.take(10)?.map { h ->
+                            priced?.holdings?.take(10)?.map { h ->
                                 async {
                                     gate.withPermit {
                                         try {
@@ -1450,8 +1463,9 @@ fun WalletScreen(
                                     "Part of the mainnet check failed (${result.failedPrograms} of ${result.totalPrograms} token programs, ${result.unparsedAccounts} unparsed account(s)) — this list may be incomplete.",
                                     style = MaterialTheme.typography.bodySmall, color = MintWarning,
                                 )
-                                if (result.holdings.size > 10) Text(
-                                    "Showing first 10 of ${result.holdings.size} holdings by token quantity (not portfolio value).",
+                                Text(
+                                    "Sorted by USD value; holdings whose price could not be quoted are shown last as value unknown." +
+                                        if (result.holdings.size > 10) " Showing top 10 of ${result.holdings.size}." else "",
                                     style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
                                 )
                                 result.holdings.take(10).forEach { h ->
@@ -1463,7 +1477,9 @@ fun WalletScreen(
                                         Column(Modifier.weight(1f)) {
                                             Text("${h.mint.take(4)}…${h.mint.takeLast(4)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                             Text(
-                                                "Amount ${"%.4f".format(h.amount)} · tap for full check" +
+                                                "Amount ${"%.4f".format(h.amount)} · " +
+                                                    (h.valueUsd?.let { "≈${fmtUsd(it)}" } ?: "value unknown") +
+                                                    " · tap for full check" +
                                                     if (h.mint in holdingScoreFailed) " · scoring failed" else "",
                                                 style = MaterialTheme.typography.bodySmall, color = MintTextMuted,
                                             )

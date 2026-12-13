@@ -1,3 +1,30 @@
+# PocketCheck v1.1.12 release notes
+
+versionCode 24, versionName 1.1.12. Release publication and demo video are
+separate final steps; README links point at the v1.1.12 release.
+
+APK built: 32,907,591 bytes, SHA-256
+ada5bf93622bd89305e75b6aeb84a713c2f1bdd1d0c78521064f6f369bd05849,
+65 unit tests passed, 0 failed (Kaggle build v47).
+Signing certificate SHA-256 fingerprint:
+FF:88:FF:1F:C4:0D:C7:F6:35:E4:94:9F:9B:82:CD:1D:5C:73:5F:12:1B:BE:B2:4B:A3:17:6F:AB:45:72:9B:46
+(appended to the identity worker; old fingerprints retained, 13 total,
+verified live in assetlinks.json).
+
+v1.1.12 fixes (last two reasonable review items):
+- Mainnet holdings are quoted per token and sorted by USD value; the top
+  10 by value are scored/shown. Holdings whose price cannot be quoted sort
+  last and display "value unknown" (never $0).
+- Token age replaces pool age in scoring: bounded mainnet
+  getSignaturesForAddress walk plus oldest-known-pool lower bound, shown
+  as "at least" when exact creation cannot be proven. A lower bound can
+  earn credit but never a brand-new penalty; unproven token age falls
+  back to selected-pool age, honestly labeled as pool age.
+
+Not verified: v1.1.12 on device, physical Seeker Seed Vault,
+notification tap, non-empty mainnet holdings on device.
+
+---
 # PocketCheck v1.1.11 release notes
 
 versionCode 23, versionName 1.1.11. Release publication and demo video are

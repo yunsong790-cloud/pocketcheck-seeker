@@ -1,14 +1,15 @@
-# Verification record (v1.1.11)
+# Verification record (v1.1.12)
 
 Single current status. Historical results are labeled by version; nothing
 below mixes versions.
 
 ## Current version
-- versionCode 23, versionName 1.1.11.
+- versionCode 24, versionName 1.1.12.
 - Build/tests: see `docs/RELEASE_NOTES.md` for the final APK size, SHA-256
   and unit-test count of this exact build.
-- v1.1.11 device verification: not yet run (pending user install check:
-  cold start, home badges, report verdict text, wallet holdings).
+- v1.1.12 device verification: not yet run (pending user install check:
+  cold start, holdings USD-value order, token-age evidence). v1.1.11 was
+  likewise not device-verified before being superseded.
 
 ## Device-verified in v1.1.10 (2026-12-13, real Android phone)
 - Cold start and home Trending load (v1.1.9 startup crash fixed).
@@ -27,4 +28,4 @@ below mixes versions.
 - Physical Seeker Seed Vault.
 - Notification delivery/tap on device.
 - Non-empty mainnet holdings list on device.
-- v1.1.11 on device (see above).
+- v1.1.12 on device (see above).
