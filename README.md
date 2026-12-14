@@ -9,6 +9,25 @@ PocketCheck is a native Android app built for the Solana Seeker phone. Someone d
 
 Built for the Superteam Earn **Long Tail: Seeker Mobile Apps with CoinGecko Data** track.
 
+## Quick start for judges
+
+**▶ Demo (72 s, real Android device, public on X):** https://x.com/aogirlsy/status/2132426348014748122 · **APK v1.1.23:** https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.23/pocketcheck.apk · **Release:** https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.23
+
+Market data by **CoinGecko / GeckoTerminal** — trending pools, liquidity, trading activity, holder data and GT Score feed PocketCheck's own explainable safety score. No API key or developer setup is needed to try the published APK; CoinGecko credentials remain server-side behind a Cloudflare Worker proxy. Wallet connection and message signing were verified on a real Android phone using Solana Mobile's official Fake Wallet; physical Seeker Seed Vault verification remains pending (see [Known limitations](#known-limitations)).
+
+### Track requirements at a glance
+
+| Requirement | Where |
+|---|---|
+| Native Android (Kotlin + Jetpack Compose), no webview wrapper | `app/` |
+| Official Solana Mobile template stack (Seeker Connect 0.2.0) | [How Solana Mobile is used](#how-solana-mobile-is-used) |
+| Wallet connect + sign message | Wallet tab; demo video above |
+| CoinGecko data is core + credited | Trending, report, chart, holdings; in-app credit; [How CoinGecko API is used](#how-coingecko-api-is-used) |
+| No API key in APK or repo | Cloudflare Worker proxy, key held as a Worker secret (`proxy/`) |
+| Public repo + README + APK on Release | Download section below |
+| ≤3 min demo on X, public, wallet flow shown | https://x.com/aogirlsy/status/2132426348014748122 |
+| X public share tagging @solanamobile @coingecko_api @superteam | Same X post as the demo above |
+
 > ⚠️ PocketCheck is a risk-screening tool, not financial advice. A high score never means "safe" — it means fewer obvious red flags were found in the data available at that moment.
 
 ---
@@ -19,12 +38,7 @@ Built for the Superteam Earn **Long Tail: Seeker Mobile Apps with CoinGecko Data
 |---|---|---|---|
 | ![USDC evidence](docs/screenshots/final-usdc-evidence.jpg) | ![Small-token unknowns](docs/screenshots/final-small-token-unknown.jpg) | ![Wallet signature](docs/screenshots/final-wallet-signature.jpg) | ![Launcher icon](docs/screenshots/final-launcher-icon.png) |
 
-_Real Android device captures from earlier validation flows (screenshots predate v1.1.23; launcher icon fixed and device-verified in v1.1.10 — see `docs/icon-preview-v119.png`). Market values change over time._
-
-<!-- Example once captured:
-![Risk verdict](docs/screenshots/01-risk-verdict.png)
-![Demo GIF](docs/screenshots/demo.gif)
--->
+_Real Android device captures from earlier validation flows. The official v1.1.23 demo video above shows the latest release interface. Market values and scores change over time._
 
 ## Download
 
@@ -34,17 +48,19 @@ _Real Android device captures from earlier validation flows (screenshots predate
   https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.23/pocketcheck.apk
   (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.23 — see `docs/RELEASE_NOTES.md` for the APK size and SHA-256.)
   To build it yourself, see [Setup](#setup) below.
-- **Demo video (real Android device recording, under 3 minutes):**
+- **Demo video (72 seconds, real Android device, English narration and captions) — official demo and public X share post:**
+  https://x.com/aogirlsy/status/2132426348014748122
+  Backup MP4 (GitHub Release asset):
   https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.23/pocketcheck-demo.mp4
-  (72 seconds, real device recording with English narration and captions).
+- **Installing:** this hackathon build is debug-signed and each build uses a different signing certificate. If any older PocketCheck is installed, uninstall it first, otherwise Android will refuse the update ("App not installed").
 - **Source:** https://github.com/yunsong790-cloud/pocketcheck-seeker (public).
 
 ## Features
 
 - **Token risk check** — scan a QR code, choose a saved QR image, or paste any Solana token mint address.
-  - One **0–100 safety score** (higher = safer) with a traffic-light band: 🟢 Looks solid / 🟡 Review advised / 🟠 Risky / 🔴 High risk.
+  - One **0–100 safety score** (higher = fewer observed risk signals in the available data) with a traffic-light band: 🟢 Looks solid / 🟡 Review advised / 🟠 Risky / 🔴 High risk.
   - A **plain-English verdict** first ("Liquidity is thin and the mint authority is still active — the supply can be inflated at any time"), details second.
-  - **Evidence-based risk analysis** — each check is grouped as **Risk evidence**, **Checks passed**, or **Unknown checks**, with its actual value, a plain-language reason, and its CoinGecko data source. Unknown means the data was unavailable; it is never presented as a passed check.
+  - **Evidence-based risk analysis** — each check is grouped as **Risk evidence**, **Checks passed**, or **Unknown checks**, with its actual value, a plain-language reason, and its underlying data source (CoinGecko, GeckoTerminal or Solana RPC, as applicable). Unknown means the data was unavailable; it is never presented as a passed check.
   - Core checks include:
     1. **Liquidity** — USD liquidity in the selected pool.
     2. **Token age** — how long the token itself has existed (oldest on-chain activity / oldest known pool, shown as an "at least" lower bound — signature history alone never proves the creation date, and the evidence names its source; falls back to honestly labeled selected-pool age).
@@ -57,7 +73,7 @@ _Real Android device captures from earlier validation flows (screenshots predate
 - **Token-2022 extension check** — mainnet RPC `getAccountInfo` flags dangerous extensions (permanent delegate, non-transferable, transfer fee/hook) and caps the score. Only a real mint account owned by a token program can prove "no extensions"; anything else is shown as unknown.
 - **24h mini chart + shareable result card** — hourly CoinGecko OHLCV sparkline on the report (hidden with an explanation when the selected pool quotes the token, since that history belongs to the other token), and one-tap sharing of the verdict as a compact vertical PNG card (score badge + ring + plain-English summary, CoinGecko credited) + text. The report opens with a one-sentence plain-English takeaway under the score ring.
 - **Watchlist + price-move alerts** — star a token; PocketCheck stores it locally and posts a local notification when the price moves past your threshold. No account, no server-side tracking.
-- **Seeker Connect wallet** — connect your Seeker wallet, sign a message and see the signature returned by your wallet, see your Devnet SOL balance, and run a **mainnet holdings health check** that lists the real mainnet tokens in the wallet (classic SPL + Token-2022) and sorted by USD value (per-token quotes; unquotable holdings last as value unknown) and scores up to 10 of the highest priced (at most 50 holdings are quoted, largest quantities first; found/priced/value-unknown counts are shown, and an unquoted remainder is never claimed as a full-wallet top 10). Partial RPC failures are labeled incomplete, never shown as a complete list. PocketCheck never holds keys and never asks you to sign a transaction.
+- **Seeker Connect wallet** — connect your Seeker wallet, sign a message and see the signature returned by your wallet, see your Devnet SOL balance, and run a **mainnet holdings health check** that lists the real mainnet tokens in the wallet (classic SPL + Token-2022) and sorts them by USD value (per-token quotes; unquotable holdings last as value unknown) and scores up to 10 holdings with the highest estimated USD value among those successfully priced (at most 50 holdings are quoted, largest quantities first; found/priced/value-unknown counts are shown, and an unquoted remainder is never claimed as a full-wallet top 10). Partial RPC failures are labeled incomplete, never shown as a complete list. PocketCheck never holds keys and never asks you to sign a transaction.
 
 ### How the risk score works
 
@@ -67,8 +83,8 @@ Points alone can saturate, so **hard caps** sit on top of them — no amount of 
 
 | Cap | Ceiling |
 |---|---|
-| Mint **and** freeze authority both active | 39 |
-| Mint **or** freeze authority active (single red flag) | 54 |
+| Mint **and** freeze authority both active — standard token rules | 39 |
+| Mint **or** freeze authority active (single red flag) — standard token rules | 54 |
 | Top-10 concentration | smooth ceiling: 40%→89, 50%→74, 60%→54, 80%→44 (no cliff at 60%) |
 | One / two critical checks unknown (mint/freeze/honeypot/dev/top-10/extensions) | 74 / 69 (one unknown is never green) |
 | Three / four critical checks unknown | 59 / 49 |
@@ -81,6 +97,8 @@ Points alone can saturate, so **hard caps** sit on top of them — no amount of 
 | 24h price change ≤ −40% / ≤ −80% (or > +100%) | 74 / 54 (smooth between −40% and −80%) |
 | GT Score near 0 | smooth ceiling: GT 0→54, no cap from GT 50 |
 | Pool data failed / no pool found | 59 / 54 |
+
+**Recognized issuer-controlled stablecoins are the exception to the authority caps above.** Exact-mint recognized issuer stablecoins (Circle USDC, Tether USDT, Paxos PYUSD) are not subject to the mint/freeze authority caps; those authorities are labeled **Issuer-controlled** and explained as issuer trust, shown in a dedicated issuer-mechanism notice apart from the score. Other caps still apply — e.g. USDC in the demo lands at **74/100 ("Review advised")** because holder concentration and unavailable upstream checks cap the score, not because its Circle-controlled authorities are treated as memecoin red flags. Scores reflect the data available at check time and may change.
 
 | Signal | Effect |
 |---|---|
@@ -100,7 +118,7 @@ Bands: **75–100 🟢 Looks solid · 55–74 🟡 Review advised · 35–54 �
 
 ### Reading the score
 
-PocketCheck evaluates observable risk signals. It does not decide whether a token is legitimate, fraudulent, or suitable for investment. A mid-range score such as 58/100 with **Review advised** means several signals deserve a closer look; it does not mean the token is a scam. For example, a centralized stablecoin can lose points for active mint and freeze authorities and concentrated holdings even when those controls are part of its design.
+PocketCheck evaluates observable risk signals. It does not decide whether a token is legitimate, fraudulent, or suitable for investment. A mid-range score such as 58/100 with **Review advised** means several signals deserve a closer look; it does not mean the token is a scam. For example, official USDC can still receive 74/100 ("Review advised") when holder concentration and unavailable upstream checks cap the score, even though its Circle-controlled mint and freeze authorities are recognized as issuer controls rather than memecoin red flags (see the exception above).
 
 The PocketCheck score and the GeckoTerminal GT Score are different systems. PocketCheck shows both instead of hiding one inside the other: the GT Score is one input, while PocketCheck also weighs authorities, holder concentration, selected-pool liquidity and age, recent trade counts, and the Solana FDV-to-liquidity ratio.
 
@@ -112,14 +130,14 @@ PocketCheck does not blindly use the pool with the largest reported reserve. Ups
 
 ### Known limitations
 
-- Wallet connection and message signing were verified end to end on a real Android phone with Solana Mobile's official Fake Wallet. The physical Seeker Seed Vault wallet has not been tested.
-- Saved-image QR decoding and live camera QR scanning were both verified on a real Android phone (USDC/BONK images; live scan reported fast with no issues).
-- Fake Wallet identity verification initially failed because the real signing certificate had not been registered; after registering it, wallet connection, identity verification and message signing passed repeatedly on device. The app displays the signature returned by the wallet and does not independently verify it. The physical Seeker Seed Vault wallet has not been tested.
+- Wallet connection, app identity verification and message signing were verified end to end on a real Android phone with Solana Mobile's official Fake Wallet, repeatedly on device. In the demo video the wallet shown is that official Fake Wallet on an Android phone — not a physical Seeker / Seed Vault. The app displays the signature returned by the wallet and does not independently verify it.
+- Saved-image QR decoding and live camera QR scanning were both verified on a real Android phone (USDC/BONK images; live scan reported fast with no issues). In the demo recording the camera lens was covered for privacy (noted on screen) and the check shown uses QR-image import; live scanning was verified separately on device.
+- Not yet device-verified: physical Seeker Seed Vault, notification-tap behavior, and a non-empty mainnet holdings health check.
 - Market and holder data can lag, be incomplete for brand-new tokens, or change between checks. Always verify the mint address before buying.
 
 ## How CoinGecko API is used
 
-PocketCheck uses **CoinGecko** (including its onchain / GeckoTerminal data) as the market-data source. The app itself contains no API key. With a proxy configured, token calls go through it (see [API key handling](#api-key-handling--never-in-the-apk)); without one, trending pools and token data fall back to the keyless public GeckoTerminal endpoints (CoinGecko's onchain trending endpoint requires a key and returns 401 keyless), while SOL price uses keyless CoinGecko so judges can run the APK with zero setup.
+The shipped v1.1.23 APK sends its onchain market calls through the project's Cloudflare Worker proxy to the **CoinGecko API** (onchain / GeckoTerminal endpoints, key held server-side — see [API key handling](#api-key-handling--never-in-the-apk)); the app itself contains no API key. The keyless public GeckoTerminal fallback exists only for self-builds without a proxy configured (CoinGecko's onchain trending endpoint requires a key and returns 401 keyless), and SOL price uses keyless CoinGecko.
 
 | Endpoint | Used for |
 |---|---|
@@ -135,7 +153,7 @@ Data attribution: **Market data by [CoinGecko](https://www.coingecko.com) / [Gec
 
 ## How Solana Mobile is used
 
-- Built on the **Solana Mobile Seeker Connect** template stack: Kotlin + Jetpack Compose, `com.solanamobile:seeker-connect` and `seeker-connect-compose` (0.2.0).
+- Built on the official **Solana Mobile Seeker Connect** Android template stack for this track — Kotlin + Jetpack Compose with `com.solanamobile:seeker-connect` and `seeker-connect-compose` (0.2.0) — extended with native screens for token screening, QR input, watchlists and read-only holdings analysis.
 - **Wallet connection** uses Seeker Connect (Mobile Wallet Adapter under the hood) — the user approves the connection in their wallet; PocketCheck only receives the public address.
 - **Sign-message** asks the wallet to sign a human-readable message and displays the signature returned by the wallet. The app does not independently verify the signature.
 - **SOL balance** is read via Solana Devnet RPC and labeled as test tokens with no market value; the holdings health check separately reads mainnet.
@@ -159,6 +177,8 @@ PocketCheck app ──▶ Cloudflare Worker proxy (proxy/) ──▶ CoinGecko A
 - `.env.example` documents every variable; real values live in Cloudflare secrets / your local `.env`, which is git-ignored. Never commit a real key.
 
 ## Setup
+
+**For judges and APK users:** just download and install the published APK above. No Android Studio, CoinGecko API key or Cloudflare account is required — the v1.1.23 APK is configured to use the project's public proxy, with credentials server-side. The steps below are only for developers building from source.
 
 ### Prerequisites
 
@@ -221,7 +241,7 @@ app/                  Android app (Kotlin + Jetpack Compose, Seeker Connect)
 proxy/                Cloudflare Worker proxy for the CoinGecko API (key stays server-side)
 docs/DEMO_SCRIPT.md   ≤3-minute demo video script + recording checklist
 docs/SUBMISSION_CHECKLIST.md  Track submission checklist
-docs/screenshots/     Screenshot / GIF placeholders
+docs/screenshots/     Real-device validation screenshots
 .env.example          Every config variable, no real secrets
 ```
 

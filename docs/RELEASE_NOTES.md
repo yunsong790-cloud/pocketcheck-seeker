@@ -1,3 +1,11 @@
+# PocketCheck release notes
+
+## Current competition release: v1.1.23
+
+The current published APK, demonstration and verification status are documented in the v1.1.23 entry below. Earlier entries are retained as historical engineering notes; their "Not done" items, test counts and verification status describe the state at that time, not the current submission. v1.1.20–v1.1.22 were internal builds and were not published as releases.
+
+---
+
 # PocketCheck v1.1.23 release notes
 
 versionCode 35, versionName 1.1.23.
@@ -9,8 +17,13 @@ Signing certificate SHA-256 fingerprint:
 74:2B:35:1F:6F:A5:14:BC:A3:51:44:72:D1:94:7A:78:70:2C:68:AA:2F:75:B9:B5:EB:9F:17:11:D6:65:46
 (appended to the identity worker; old fingerprints retained,
 verified live in assetlinks.json).
-Demo video: `pocketcheck-demo.mp4`, 72 seconds, real Android device
-recording with English narration and captions.
+Demo video (official, public on X): https://x.com/aogirlsy/status/2132426348014748122
+— 72 seconds, real Android device recording with English narration and
+captions, tagging @solanamobile @coingecko_api @superteam.
+Backup MP4: `pocketcheck-demo.mp4` (GitHub Release asset).
+Market data by CoinGecko / GeckoTerminal through a server-side proxy;
+no API key in the APK. Wallet shown in the demo: Solana Mobile's
+official Fake Wallet on an Android phone.
 
 v1.1.23 changes:
 - Watchlist refresh fixed: price and score now load when the Watch tab
@@ -26,6 +39,10 @@ Not verified: physical Seeker Seed Vault, notification tap,
 non-empty mainnet holdings on device.
 
 ---
+
+## Historical development notes
+
+The following entries describe earlier builds and do not represent the current submission status.
 
 # PocketCheck v1.1.19 release notes
 
