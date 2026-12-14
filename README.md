@@ -11,7 +11,7 @@ Built for the Superteam Earn **Long Tail: Seeker Mobile Apps with CoinGecko Data
 
 ## Quick start for judges
 
-**▶ Demo (72 s, real Android device, public on X):** https://x.com/aogirlsy/status/2132426348014748122 · **APK v1.1.23:** https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.23/pocketcheck.apk · **Release:** https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.23
+**▶ Demo (72 s, real Android device, public on X):** https://x.com/aogirlsy/status/2132489373501542524 · **APK v1.1.23:** https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.23/pocketcheck.apk · **Release:** https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.23
 
 Market data by **CoinGecko / GeckoTerminal** — trending pools, liquidity, trading activity, holder data and GT Score feed PocketCheck's own explainable safety score. No API key or developer setup is needed to try the published APK; CoinGecko credentials remain server-side behind a Cloudflare Worker proxy. Wallet connection and message signing were verified on a real Android phone using Solana Mobile's official Fake Wallet; physical Seeker Seed Vault verification remains pending (see [Known limitations](#known-limitations)).
 
@@ -25,7 +25,7 @@ Market data by **CoinGecko / GeckoTerminal** — trending pools, liquidity, trad
 | CoinGecko data is core + credited | Trending, report, chart, holdings; in-app credit; [How CoinGecko API is used](#how-coingecko-api-is-used) |
 | No API key in APK or repo | Cloudflare Worker proxy, key held as a Worker secret (`proxy/`) |
 | Public repo + README + APK on Release | Download section below |
-| ≤3 min demo on X, public, wallet flow shown | https://x.com/aogirlsy/status/2132426348014748122 |
+| ≤3 min demo on X, public, wallet flow shown | https://x.com/aogirlsy/status/2132489373501542524 |
 | X public share tagging @solanamobile @coingecko_api @superteam | Same X post as the demo above |
 
 > ⚠️ PocketCheck is a risk-screening tool, not financial advice. A high score never means "safe" — it means fewer obvious red flags were found in the data available at that moment.
@@ -49,7 +49,7 @@ _Real Android device captures from earlier validation flows. The official v1.1.2
   (Release page: https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/tag/v1.1.23 — see `docs/RELEASE_NOTES.md` for the APK size and SHA-256.)
   To build it yourself, see [Setup](#setup) below.
 - **Demo video (72 seconds, real Android device, English narration and captions) — official demo and public X share post:**
-  https://x.com/aogirlsy/status/2132426348014748122
+  https://x.com/aogirlsy/status/2132489373501542524
   Backup MP4 (GitHub Release asset):
   https://github.com/yunsong790-cloud/pocketcheck-seeker/releases/download/v1.1.23/pocketcheck-demo.mp4
 - **Installing:** this hackathon build is debug-signed and each build uses a different signing certificate. If any older PocketCheck is installed, uninstall it first, otherwise Android will refuse the update ("App not installed").
